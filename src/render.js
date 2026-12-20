@@ -85,10 +85,35 @@
       g.closePath();
       g.fill();
       if (stroke) {
-        g.strokeStyle = c;
+        // `stroke` may name an outline colour; true outlines in the fill.
+        g.strokeStyle = stroke === true ? c : stroke;
         g.lineWidth = 1;
         g.stroke();
       }
+    }
+    // An enemy model (TR.enemyMesh) drawn where the object stands, upright
+    // on its surface: a tunnel wall or the road. Faces far to near, each
+    // with a dark outline so the shape reads against any surface.
+    enemy(o, game, lift = 0) {
+      const tilt = o.env === "tube" ? o.a - PI / 2 : 0,
+        c = Math.cos(tilt),
+        s = Math.sin(tilt),
+        x = o.x || 0,
+        y = o.y || 0,
+        faces = [];
+      for (const f of TR.enemyMesh(o, game.clock)) {
+        const v = f.p.map(([X, Y, Z]) =>
+          this.project(o.z + Z, x + X * c - (Y - lift) * s, y + X * s + (Y - lift) * c),
+        );
+        if (v.some((q) => !q)) continue;
+        faces.push({
+          p: v.flatMap((q) => q.slice(0, 2)),
+          d: v.reduce((a, q) => a + q[3], 0) / v.length,
+          c: f.color,
+        });
+      }
+      faces.sort((a, b) => b.d - a.d);
+      for (const f of faces) this.poly(f.p, f.c, TR.TUNING.look.outline);
     }
     line(x, y, X, Y, c, w = 1) {
       const g = this.g;
@@ -1258,81 +1283,19 @@
           break;
         }
         case "block":
-        case "armored": {
-          const c = o.kind === "armored" ? "#aab5be" : "#d66c45";
-          if (o.env === "tube") {
-            const a = o.a - 0.27,
-              b = o.a + 0.27;
-            this.face(
-              [
-                this.ring(z, 65, a),
-                this.ring(z, 98, a),
-                this.ring(z, 98, b),
-                this.ring(z, 65, b),
-              ],
-              c,
-            );
-            this.face(
-              [
-                this.ring(z, 65, a),
-                this.ring(z, 65, b),
-                this.ring(z + 75, 65, b),
-                this.ring(z + 75, 65, a),
-              ],
-              o.kind === "armored" ? "#78899e" : "#994b3d",
-            );
-          } else
-            box(
-              23,
-              35,
-              75,
-              c,
-              o.kind === "armored" ? "#778799" : "#ad593d",
-              "#5e4b55",
-            );
+        case "armored":
+        case "mine":
+        case "chaser":
+        case "crawler":
+          this.enemy(o, game);
           break;
-        }
         case "flyer": {
-          // A dart with swept wings, hovering; a dot on the road shows where.
-          const up = this.project(z, o.x, o.y - o.height);
-          if (!up) return;
-          const [fx, fy, fk] = up,
-            r = 26 * fk;
+          // Our interceptor, flying high; a shadow on the road shows where.
           this.poly(
-            [x - r * 0.9, y, x, y - r * 0.25, x + r * 0.9, y, x, y + r * 0.25],
-            "#3c3540",
+            [x - 22 * k, y, x, y - 6 * k, x + 22 * k, y, x, y + 6 * k],
+            "rgba(20,16,24,.45)",
           );
-          this.poly(
-            [
-              fx - r * 2.2,
-              fy + r * 0.5,
-              fx - r * 0.5,
-              fy - r * 0.2,
-              fx,
-              fy - r * 0.8,
-              fx + r * 0.5,
-              fy - r * 0.2,
-              fx + r * 2.2,
-              fy + r * 0.5,
-              fx,
-              fy + r * 0.35,
-            ],
-            "#e9e2cf",
-          );
-          this.poly(
-            [
-              fx - r * 0.5,
-              fy,
-              fx,
-              fy - r * 0.6,
-              fx + r * 0.5,
-              fy,
-              fx,
-              fy + r * 0.3,
-            ],
-            "#c8452f",
-          );
-          this.rect(fx - r * 0.15, fy - r * 0.1, r * 0.3, r * 0.22, "#ffe07a");
+          this.enemy(o, game, o.height);
           break;
         }
         case "shot": {
@@ -1341,45 +1304,14 @@
             a = this.project(z, o.x, o.y - o.drop * fall),
             b = this.project(z + 260, o.x, o.y - o.drop * fall);
           if (!a || !b) return;
-          this.line(b[0], b[1], a[0], a[1], "#ff9d39", Math.max(3, 9 * a[2]));
-          this.line(b[0], b[1], a[0], a[1], "#fff3a8", Math.max(1, 4 * a[2]));
+          const L = TR.TUNING.look;
+          this.line(b[0], b[1], a[0], a[1], L.enemyFire, Math.max(4, 12 * a[2]));
+          this.line(b[0], b[1], a[0], a[1], L.enemyFireCore, Math.max(1.5, 4 * a[2]));
           break;
         }
-        case "drone": {
-          const r = 17 * k;
-          this.poly(
-            [
-              x - r * 1.7,
-              y,
-              x - r * 0.6,
-              y - r * 0.7,
-              x + r * 0.6,
-              y - r * 0.7,
-              x + r * 1.7,
-              y,
-              x + r * 0.5,
-              y + r * 0.6,
-              x - r * 0.5,
-              y + r * 0.6,
-            ],
-            "#713c59",
-          );
-          this.poly(
-            [
-              x - r * 0.65,
-              y,
-              x,
-              y - r * 0.45,
-              x + r * 0.65,
-              y,
-              x,
-              y + r * 0.35,
-            ],
-            "#db7353",
-          );
-          this.rect(x - r * 0.17, y - r * 0.13, r * 0.34, r * 0.26, "#ffdc76");
+        case "drone":
+          this.enemy(o, game);
           break;
-        }
         case "gate":
           if (o.env === "tube") ring(50, 99, "#cb924c", o.gapAngle, o.a);
           else {
@@ -1541,8 +1473,25 @@
           break;
         }
         case "bullet": {
-          let a = this.project(z - 38, o.x, o.y);
-          if (a) this.line(a[0], a[1], x, y, "#ffeea0", Math.max(1, 2 * k));
+          // A thick bolt: a wide glow, the bolt, and a bright core.
+          const L = TR.TUNING.look,
+            a = this.project(z - 60, o.x, o.y);
+          if (!a) break;
+          this.line(a[0], a[1], x, y, "rgba(89,232,255,.25)", Math.max(4, 16 * k));
+          this.line(a[0], a[1], x, y, L.playerFire, Math.max(2, 7 * k));
+          this.line(a[0], a[1], x, y, L.playerFireCore, Math.max(1, 2.5 * k));
+          // Just fired: a flash at the gun.
+          if (TR.TUNING.laser.life - o.t < L.muzzle) {
+            const m = this.project(p.z + TR.TUNING.laser.muzzle, o.x, o.y);
+            if (m) {
+              const r = Math.max(3, 14 * m[2]);
+              this.poly(
+                [m[0] - r, m[1], m[0], m[1] - r * 0.6, m[0] + r, m[1], m[0], m[1] + r * 0.6],
+                L.playerFire,
+              );
+              this.rect(m[0] - r * 0.3, m[1] - r * 0.3, r * 0.6, r * 0.6, L.playerFireCore);
+            }
+          }
           break;
         }
         case "particle":

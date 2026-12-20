@@ -340,6 +340,26 @@ const straightTube = (ship = 0, up = {}) => {
   };
   return g;
 };
+// ---- Enemy models and fire (playtest pass 2) ----
+{
+  for (const kind of ["drone", "armored", "block", "mine", "flyer", "chaser", "crawler"])
+    check(
+      TR.enemyMesh({ kind, z: 0 }, 0).length >= 5,
+      `${kind}: drawn as a model of its own`,
+    );
+  const L = TR.TUNING.look,
+    themeColours = new Set(
+      TR.THEMES.flatMap((th) =>
+        Object.values(th).flatMap((v) => (Array.isArray(v) ? v : [v])),
+      ),
+    );
+  check(
+    L.playerFire !== L.enemyFire &&
+      !themeColours.has(L.playerFire) &&
+      !themeColours.has(L.enemyFire),
+    "the craft's fire and enemy fire have colours of their own",
+  );
+}
 // ---- Set pieces (playtest pass 2) ----
 // Every course has a set piece, called out once at the top of the screen a
 // little before it begins.

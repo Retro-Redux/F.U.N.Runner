@@ -304,6 +304,16 @@ const TR = (() => {
     },
     // How the craft's body shows the steering. Drawn only: nothing that
     // decides a run reads it. Angles in rad.
+    // How things are drawn, by role. Fire colours are kept for fire alone:
+    // the craft's lasers in one, enemy shots in another.
+    look: {
+      outline: "#141018", // dark edge round every enemy model's faces
+      playerFire: "#59e8ff",
+      playerFireCore: "#f4feff",
+      enemyFire: "#ff3fa4",
+      enemyFireCore: "#fff0f8",
+      muzzle: 0.06, // s a muzzle flash shows when a laser fires
+    },
     // A set piece is called out at the top of the screen this far before it.
     callout: { lead: 1500 }, // u
     // The sign over the road before a fork: a panel for each branch.
