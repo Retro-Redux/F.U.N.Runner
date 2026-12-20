@@ -230,6 +230,83 @@ for (let i = 0; i < 6; i++) {
   };
   check(play() === play(), "deterministic simulation including effects");
 }
+// ---- The track in space (playtest pass 2) ----
+{
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  // Every course: the track's own frame is a set of unit vectors at right
+  // angles, and the centre line moves forward by the distance travelled.
+  for (let i = 0; i < TR.courses.length; i++) {
+    const t = TR.makeTrack(i);
+    let worst = 0;
+    for (let z = 0; z < t.len; z += 997) {
+      const q = t.path(z),
+        n = t.path(z + 10);
+      worst = Math.max(
+        worst,
+        Math.abs(dot(q.f, q.f) - 1),
+        Math.abs(dot(q.r, q.r) - 1),
+        Math.abs(dot(q.d, q.d) - 1),
+        Math.abs(dot(q.f, q.r)),
+        Math.abs(dot(q.f, q.d)),
+        Math.abs(dot(q.r, q.d)),
+        Math.abs(Math.hypot(n.x - q.x, n.y - q.y, n.z - q.z) - 10),
+      );
+    }
+    check(worst < 0.01, `course ${i + 1}: the track's frame and length hold`);
+  }
+  // A course can turn right round and cross over itself: a road climbing
+  // through a 270 degree turn passes over its own approach, high enough to
+  // clear a tunnel, and from the approach the bridge is in view.
+  const saved = TR.courses[0];
+  TR.courses[0] = {
+    name: "CROSSOVER",
+    hint: "",
+    theme: 0,
+    target: 1,
+    segs: [
+      { type: "flat", l: 2600, w: 145 },
+      { type: "flat", l: 4240, w: 145, turn: 1.5 * Math.PI, rise: -0.14, bridge: true },
+      { type: "flat", l: 2400, w: 145, rise: 0.14, bridge: true },
+      { type: "flat", l: 2400, w: 145 },
+    ],
+    events: [],
+  };
+  const t = TR.makeTrack(0);
+  TR.courses[0] = saved;
+  const q = t.path(2600 + 4240);
+  check(
+    Math.abs(q.heading - 1.5 * Math.PI) < 1e-9,
+    "a 270 degree turn leaves the track heading back across its approach",
+  );
+  let gap = Infinity,
+    over = 0,
+    cross = 0;
+  for (let z = 2600 + 4240; z < t.len; z += 20) {
+    const p = t.path(z);
+    for (let y = 0; y <= 2600; y += 20) {
+      const a = t.path(y),
+        d = Math.hypot(p.x - a.x, p.z - a.z);
+      if (d < gap) [gap, over, cross] = [d, a.y - p.y, z];
+    }
+  }
+  check(
+    gap < 30 && over > 2 * TR.R,
+    `it crosses its approach (${gap.toFixed(0)} u apart on the map) ${over.toFixed(0)} u above it`,
+  );
+  const g = new TR.Game();
+  g.newRun(false);
+  g.loadTrack();
+  g.track = t;
+  g.objects = [];
+  g.p.z = 600;
+  const view = new TR.Renderer({ getContext: () => ({}) });
+  view.setCamera(g);
+  const seen = view.project(cross, 0, 0);
+  check(
+    seen && seen[0] > 0 && seen[0] < TR.W && seen[1] < TR.TUNING.camera.horizon,
+    "from the approach the bridge is in view, above the horizon row",
+  );
+}
 // ---- Phase 1: tunnel model and camera ----
 const DEG = Math.PI / 180;
 const around = (g) => TR.angle(g.p.a, Math.PI / 2); // rad from the floor, + = left wall

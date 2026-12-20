@@ -578,7 +578,7 @@ const TR = (() => {
       eyeY: 0,
       // Screen row (px) of the point the camera looks straight at. Above the
       // middle of the play area, the view looks down the tube from above.
-      horizon: 126,
+      horizon: 124,
       // Projection scale in px, by speed: zoomed in a little at a standstill,
       // `focal` at cruise, and a clearly wider view at full boost, easing
       // between them as the speed changes. Things ahead are never drawn
@@ -601,6 +601,9 @@ const TR = (() => {
       liftFollow: 0.5, // share of jump height followed
       // With a level camera the view shifts toward the craft in a tube by
       // these shares of its sideways position and its height above the floor.
+      // Track is drawn up to `far` u from the camera, including parts of the
+      // course out of order along it (a course that crosses over itself).
+      far: 3400,
       tubeSideFollow: 0.3,
       tubeLiftFollow: 0.3,
     },

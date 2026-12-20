@@ -267,22 +267,23 @@
       this.rect(20, 113, 340, 250, "#0c1726");
       for (let x = 20; x < 360; x += 20) this.line(x, 113, x, 363, "#1b3242");
       for (let y = 113; y < 363; y += 20) this.line(20, y, 360, y, "#1b3242");
+      // Seen from above, start at the bottom, fitted to the panel.
       const pts = [];
-      for (let z = 0; z <= t.len; z += 180) {
+      for (let z = 0; z <= t.len; z += 120) {
         const p = t.path(z);
-        pts.push({ z, x: p.x, y: -z * 0.45 });
+        pts.push({ z, x: p.x, y: -p.z });
       }
       const minX = Math.min(...pts.map((p) => p.x)),
         maxX = Math.max(...pts.map((p) => p.x)),
         minY = Math.min(...pts.map((p) => p.y)),
-        maxY = 0,
+        maxY = Math.max(...pts.map((p) => p.y)),
         sc = Math.min(
-          294 / Math.max(1, maxX - minX),
-          210 / Math.max(1, maxY - minY),
+          300 / Math.max(1, maxX - minX),
+          220 / Math.max(1, maxY - minY),
         );
       const pos = (p) => [
         190 + (p.x - (minX + maxX) / 2) * sc,
-        238 + (p.y - minY / 2) * sc,
+        238 + (p.y - (minY + maxY) / 2) * sc,
       ];
       // The route only: one line for the road, nothing marked on it.
       for (let i = 1; i < pts.length; i++)
@@ -350,15 +351,18 @@
       this.service =
         game.mode === "service" ? TR.smooth(game.serviceT / 1.35) : 0;
       this.camZ = p.z - CAM.distance;
+      if (this.frames?.track !== t) {
+        this.frames = new Map();
+        this.frames.track = t;
+      }
       this.cam = t.path(this.camZ);
+      this.camPos = [this.cam.x, this.cam.y, this.cam.z];
       this.roll = game.camRoll * (1 - this.service);
       this.c = Math.cos(this.roll);
       this.s = Math.sin(this.roll);
       // The view rolls about the craft, not about the middle of the track,
       // so that a roll tilts the world and leaves the craft where it was.
-      const at = t.path(p.z),
-        px = at.x - this.cam.x - this.cam.dx * CAM.distance + p.sx,
-        py = at.y - this.cam.y - this.cam.dy * CAM.distance + p.sy;
+      const [px, py] = this.inView(t.at(p.z, p.sx, p.sy));
       this.camX = game.camX + px * this.c - py * this.s - px;
       this.camY = CAM.eyeY - game.camLift + px * this.s + py * this.c - py;
       // Reduced motion: no shake and a fixed zoom.
@@ -367,7 +371,7 @@
       this.shy = shake * Math.cos(game.clock * 93);
       this.f = game.calm ? CAM.focal : this.focalAt(p.v / game.stat.speed);
       this.target = t.path(p.z);
-      this.serviceZ = p.z;
+      this.targetPos = [this.target.x, this.target.y, this.target.z];
       this.pitch = this.service * 1.4;
       this.cp = Math.cos(this.pitch);
       this.sp = Math.sin(this.pitch);
@@ -386,15 +390,58 @@
             TR.smooth((speedRatio - 1) / (top - 1)),
           );
     }
+    // A position in space seen from the camera: [right, down, ahead], in the
+    // track frame where the camera stands (or, given `frame` and `from`, in
+    // that one).
+    inView(w, frame = this.cam, from = this.camPos) {
+      const v = [w[0] - from[0], w[1] - from[1], w[2] - from[2]],
+        dot = (a) => v[0] * a[0] + v[1] * a[1] + v[2] * a[2];
+      return [dot(frame.r), dot(frame.d), dot(frame.f)];
+    }
+    // The track's frame at z for drawing: worked out once per track on an
+    // 8 u grid and blended between grid points, since everything drawn asks
+    // for it many times a frame.
+    frameAt(z) {
+      const i = Math.floor(z / 8),
+        u = z / 8 - i,
+        grid = (k) => {
+          let q = this.frames.get(k);
+          if (!q) this.frames.set(k, (q = this.game.track.path(k * 8)));
+          return q;
+        },
+        a = grid(i),
+        b = grid(i + 1),
+        mix = (p, q) => [
+          p[0] + (q[0] - p[0]) * u,
+          p[1] + (q[1] - p[1]) * u,
+          p[2] + (q[2] - p[2]) * u,
+        ];
+      return {
+        x: a.x + (b.x - a.x) * u,
+        y: a.y + (b.y - a.y) * u,
+        z: a.z + (b.z - a.z) * u,
+        f: mix(a.f, b.f),
+        r: mix(a.r, b.r),
+        d: mix(a.d, b.d),
+      };
+    }
     project(z, x = 0, y = 0) {
-      let d = z - this.camZ;
-      const q = this.game.track.path(z);
-      const xx = q.x - this.cam.x - this.cam.dx * d + x,
-        yy = q.y - this.cam.y - this.cam.dy * d + y;
+      const q = this.frameAt(z),
+        P = this.camPos,
+        C = this.cam,
+        // The point in space, less the camera's position ...
+        vx = q.x + q.r[0] * x + q.d[0] * y - P[0],
+        vy = q.y + q.r[1] * x + q.d[1] * y - P[1],
+        vz = q.z + q.r[2] * x + q.d[2] * y - P[2],
+        // ... in the camera's frame: right, down and ahead.
+        xx = vx * C.r[0] + vy * C.r[1] + vz * C.r[2],
+        yy = vx * C.d[0] + vy * C.d[1] + vz * C.d[2],
+        d = vx * C.f[0] + vy * C.f[1] + vz * C.f[2];
       if (this.service > 0) {
-        const dz = z - this.serviceZ;
-        const X = q.x - this.target.x - this.target.dx * dz + x - this.targetX,
-          Y = q.y - this.target.y - this.target.dy * dz + y - this.targetY;
+        const w = [vx + P[0], vy + P[1], vz + P[2]];
+        const [tx, ty, dz] = this.inView(w, this.target, this.targetPos);
+        const X = tx - this.targetX,
+          Y = ty - this.targetY;
         const depth = this.distance + this.cp * dz + this.sp * Y;
         if (depth < 22) return null;
         const k = CAM.focal / depth,
@@ -706,18 +753,31 @@
         g = this.g;
       let near = t.segAt(p.z),
         far = t.segAt(p.z + 3000);
-      // The backdrop sits on the camera's horizon row.
-      const hz = CAM.horizon - 3;
+      // The backdrop: the level horizon straight ahead of the camera's
+      // heading, so it rises and falls as the track pitches, and hills that
+      // slide sideways as the track turns (one screen-width pattern, tiled).
+      const level = [Math.sin(this.cam.heading), 0, Math.cos(this.cam.heading)],
+        dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+        hz = clamp(
+          CAM.horizon -
+            3 +
+            (this.f * dot(level, this.cam.d)) /
+              Math.max(0.2, dot(level, this.cam.f)),
+          -40,
+          H + 40,
+        ),
+        slide = (((-this.cam.heading * this.f) % W) + W) % W;
       this.rect(0, 0, W, H, th.sky);
       this.rect(0, hz, W, H - hz, th.land);
-      this.poly(
-        [
-          0, 162, 0, 128, 47, 104, 98, 134, 142, 118, 208, 151, 258, 111, 300,
-          136, 355, 99, 410, 145, 474, 115, 550, 143, 605, 104, 640, 133, 640,
-          162,
-        ].map((v, i) => (i % 2 ? v - 162 + hz : v)),
-        th.mount,
-      );
+      for (const shift of [slide - W, slide])
+        this.poly(
+          [
+            0, 162, 0, 128, 47, 104, 98, 134, 142, 118, 208, 151, 258, 111, 300,
+            136, 355, 99, 410, 145, 474, 115, 550, 143, 605, 104, 640, 133, 640,
+            162,
+          ].map((v, i) => (i % 2 ? v - 162 + hz : v + shift)),
+          th.mount,
+        );
       this.rect(0, hz - 2, W, 4, th.horizon);
       const end = Math.min(t.len + 1200, this.camZ + 3400);
       let zs = [this.service ? p.z - 470 : this.camZ + 26];
@@ -742,22 +802,69 @@
       ]
         .filter((o) => o.z >= this.camZ + 24 && o.z < end)
         .sort((a, b) => b.z - a.z);
-      let j = 0;
+      // The rest of the course, wherever it is in front of the camera in
+      // space: where the course crosses back over or under itself.
+      const elsewhere = [];
+      if (!this.service)
+        for (let z = 0; z + step <= t.len; z += step) {
+          if (z + step > this.camZ - 26 && z < end) continue;
+          const v = this.inView(t.centre(z + step / 2));
+          if (v[2] > 60 && v[2] < CAM.far && Math.abs(v[0]) < v[2] * 1.2)
+            elsewhere.push(z, z + step);
+        }
+      // Everything is drawn far to near by its distance from the camera. A
+      // slice of track counts from its far edge, so what stands on it is
+      // drawn after it.
+      const depth = (z) => this.inView(t.centre(z))[2];
+      const items = [];
+      const slices = [];
+      for (let k = 0; k < zs.length - 1; k++) slices.push([zs[k], zs[k + 1]]);
+      for (const [a, b] of slices)
+        items.push({ key: depth(b) - 0.001, slice: [a, b] });
+      for (let k = 0; k < elsewhere.length; k += 2)
+        items.push({
+          key: depth(elsewhere[k + 1]) - 0.001,
+          slice: [elsewhere[k], elsewhere[k + 1]],
+          outside: true,
+        });
+      for (const o of all) items.push({ key: depth(o.z), o });
+      const seen = new Set(elsewhere.filter((_, i) => !(i % 2)));
+      if (elsewhere.length)
+        for (const o of game.objects)
+          if (
+            !o.dead &&
+            (o.z < this.camZ + 24 || o.z >= end) &&
+            seen.has(Math.floor(o.z / step) * step)
+          )
+            items.push({ key: depth(o.z), o });
+      items.sort((x, y) => y.key - x.key);
       const cross = (z, seg) => t.roadCross(z, seg);
-      for (let k = zs.length - 2; k >= 0; k--) {
-        const a = zs[k],
-          b = zs[k + 1],
+      for (const item of items) {
+        if (item.o) {
+          this.object(item.o, game);
+          continue;
+        }
+        const [a, b] = item.slice,
           seg = t.segAt((a + b) / 2),
           band = Math.floor(a / 144) & 1,
-          fi = clamp(((a - this.camZ) / 3400) * 0.72, 0, 0.72);
+          fi = clamp(((item.key) / 3400) * 0.72, 0, 0.72);
         if (seg.type === "tube") {
+          // A tunnel crossing below or above is seen from outside: its faces
+          // are drawn far to near so it reads as a solid tube.
+          const outside = item.outside;
           const n = 16,
             // Exit funnel: the guide walls' angle from the floor at each end
             // of this slice; PI where there are none.
             wallA = t.funnelAt(a, seg),
             wallB = t.funnelAt(b, seg),
             shut = wallA < PI - 0.05;
-          for (let i = 0; i < n; i++) {
+          const order = [...Array(n).keys()];
+          if (outside) {
+            const far = (i) =>
+              this.inView(t.at((a + b) / 2, ...this.ring(0, R, ((i + 0.5) * TAU) / n).slice(1)))[2];
+            order.sort((x, y) => far(y) - far(x));
+          }
+          for (const i of order) {
             const A = (i * TAU) / n,
               B = ((i + 1) * TAU) / n;
             let col = i >= 2 && i <= 5 ? th.road[band] : th.wall[band];
@@ -875,7 +982,24 @@
               [V[0] + d * 12 * (1 - B.f), V[1]],
               th.stripe,
             );
-            strip([d * 1300, R], [u[0], R], [d * 1300, R], [U[0], R], th.land);
+            // Ground either side, except on a bridge, which stands on pillars.
+            if (!seg.bridge)
+              strip([d * 1300, R], [u[0], R], [d * 1300, R], [U[0], R], th.land);
+            else if (Math.floor(a / step) % 5 === 0) {
+              const drop = -t.path(a).y,
+                x = d * (A.pts[0][0] - 6),
+                zz = Math.min(b, a + 18);
+              if (drop > 20)
+                this.face(
+                  [
+                    [a, x - 6, R],
+                    [zz, x - 6, R],
+                    [zz, x - 6, R + drop],
+                    [a, x - 6, R + drop],
+                  ],
+                  this.mix(th.wall[1], "#19233a", fi + 0.15),
+                );
+            }
             if (Math.floor(a / step) % 4 === 0 && A.f < 0.8) {
               const zz = Math.min(b, a + 9),
                 col = th.rim;
@@ -914,9 +1038,7 @@
             }
         }
 
-        while (j < all.length && all[j].z >= a) this.object(all[j++], game);
       }
-      while (j < all.length) this.object(all[j++], game);
       // Speed lines round the edge of the view: more and longer with speed.
       const L = FEEL.lines,
         rush = TR.clamp(

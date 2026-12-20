@@ -313,8 +313,10 @@
         segs.push({
           ...s,
           l: Math.round(s.l * scale),
-          b: s.b * sign,
-          h: s.h * (leg % 2 ? -1 : 1),
+          b: (s.b ?? 0) * sign,
+          h: (s.h ?? 0) * (leg % 2 ? -1 : 1),
+          ...(s.turn === undefined ? {} : { turn: s.turn * sign }),
+          ...(s.rise === undefined ? {} : { rise: s.rise * (leg % 2 ? -1 : 1) }),
         });
       let boostIndex = 0;
       for (const e of def.events) {
@@ -423,29 +425,17 @@
         Math.min(1, 82000 / (n * len)),
       );
     }
+    // Each segment turns the track's heading by `turn` and its pitch by
+    // `rise` (both true angles, in rad), eased in and out over its length.
+    // Positive heading turns right; positive pitch runs down (y is down).
     let z = 0,
-      x = 0,
-      y = 0,
       heading = 0,
       pitch = 0;
     const segs = [];
     for (const s of def.segs) {
-      const turn = s.b * 0.34,
-        rise = s.h * 0.25;
-      const seg = {
-        ...s,
-        z0: z,
-        z1: z + s.l,
-        x,
-        y,
-        heading,
-        pitch,
-        turn,
-        rise,
-      };
-      segs.push(seg);
-      x += heading * s.l + turn * s.l * 0.5;
-      y += pitch * s.l + rise * s.l * 0.5;
+      const turn = s.turn ?? (s.b ?? 0) * 0.34,
+        rise = s.rise ?? (s.h ?? 0) * 0.25;
+      segs.push({ ...s, z0: z, z1: z + s.l, heading, pitch, turn, rise });
       heading += turn;
       pitch += rise;
       z += s.l;
@@ -461,7 +451,17 @@
         theme: TR.THEMES[def.theme],
         objects: [],
       };
-    track.segAt = (z) => segs.find((s) => z < s.z1) || segs.at(-1);
+    track.segAt = (z) => {
+      // The first segment that ends after z (binary search).
+      let lo = 0,
+        hi = segs.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (z < segs[mid].z1) hi = mid;
+        else lo = mid + 1;
+      }
+      return segs[lo];
+    };
     // The road's open cross-section smoothly becomes the bottom half of the
     // same 16-sided polygon used by the tunnel renderer. Adjacent rings share vertices.
     track.roadProfile = (z, s = track.segAt(z)) => {
@@ -507,28 +507,83 @@
           );
       return pts[4][1];
     };
-    track.path = (z) => {
+    // The track in space. Heading and pitch at z are exact; the centre line's
+    // position is integrated once, every PATH_STEP units, and interpolated.
+    // path(z) gives the centre line's position {x, y, z}, the unit vectors
+    // forward (f), right (r) and down (d) of the track there, its heading and
+    // pitch, and `bend`: the rate of turn (rad per u), which pushes a craft
+    // up the outside wall. Off either end the track runs straight on.
+    const angles = (z) => {
       const s = track.segAt(z),
-        d = z - s.z0,
-        t = clamp(d / s.l, 0, 1);
-      if (d > s.l)
-        return {
-          x: s.x + s.heading * d + s.turn * (d - s.l * 0.5),
-          y: s.y + s.pitch * d + s.rise * (d - s.l * 0.5),
-          dx: s.heading + s.turn,
-          dy: s.pitch + s.rise,
-          bend: 0,
-        };
+        t = clamp((z - s.z0) / s.l, 0, 1),
+        ease = 3 * t * t - 2 * t * t * t;
       return {
-        x:
-          s.x +
-          s.heading * d +
-          s.turn * s.l * (t * t * t - 0.5 * t * t * t * t),
-        y: s.y + s.pitch * d + s.rise * s.l * (t * t * t - 0.5 * t * t * t * t),
-        dx: s.heading + s.turn * (3 * t * t - 2 * t * t * t),
-        dy: s.pitch + s.rise * (3 * t * t - 2 * t * t * t),
-        bend: (s.turn * 6 * t * (1 - t)) / s.l,
+        heading: s.heading + s.turn * ease,
+        pitch: s.pitch + s.rise * ease,
+        bend: z < s.z0 || z > s.z1 ? 0 : (s.turn * 6 * t * (1 - t)) / s.l,
       };
+    };
+    const forward = (h, p) => [
+      Math.sin(h) * Math.cos(p),
+      Math.sin(p),
+      Math.cos(h) * Math.cos(p),
+    ];
+    const PATH_STEP = 8;
+    const centre = [[0, 0, 0]];
+    for (let at = 0; at < len; at += PATH_STEP) {
+      const a = angles(at + PATH_STEP / 2),
+        f = forward(a.heading, a.pitch),
+        last = centre.at(-1);
+      centre.push(last.map((v, i) => v + f[i] * PATH_STEP));
+    }
+    track.path = (z) => {
+      const a = angles(clamp(z, 0, len)),
+        f = forward(a.heading, a.pitch),
+        r = [Math.cos(a.heading), 0, -Math.sin(a.heading)],
+        // down = forward x right
+        d = [
+          f[1] * r[2] - f[2] * r[1],
+          f[2] * r[0] - f[0] * r[2],
+          f[0] * r[1] - f[1] * r[0],
+        ];
+      let pos;
+      if (z <= 0) pos = f.map((v) => v * z);
+      else if (z >= len) {
+        const end = centre.at(-1),
+          over = z - (centre.length - 1) * PATH_STEP;
+        pos = end.map((v, i) => v + f[i] * over);
+      } else {
+        const i = Math.min(centre.length - 2, Math.floor(z / PATH_STEP)),
+          u = z / PATH_STEP - i;
+        pos = centre[i].map((v, k) => lerp(v, centre[i + 1][k], u));
+      }
+      return {
+        x: pos[0],
+        y: pos[1],
+        z: pos[2],
+        f,
+        r,
+        d,
+        heading: a.heading,
+        pitch: a.pitch,
+        bend: z < 0 || z > len ? 0 : a.bend,
+      };
+    };
+    // The centre line's position at z, without its frame: quick.
+    track.centre = (z) => {
+      const i = clamp(Math.floor(z / PATH_STEP), 0, centre.length - 2),
+        u = clamp(z / PATH_STEP - i, 0, 1);
+      return centre[i].map((v, k) => lerp(v, centre[i + 1][k], u));
+    };
+    // A point given in the track's own terms (z along it, x right and y
+    // down of its centre line) as a position in space.
+    track.at = (z, x = 0, y = 0) => {
+      const q = track.path(z);
+      return [
+        q.x + q.r[0] * x + q.d[0] * y,
+        q.y + q.r[1] * x + q.d[1] * y,
+        q.z + q.r[2] * x + q.d[2] * y,
+      ];
     };
     // Bend strength at z, -1..1. Positive is a right-hand bend.
     track.bendAt = (z) =>
