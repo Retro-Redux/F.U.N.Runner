@@ -237,6 +237,43 @@ def main():
         assert errors == [], errors
         page.evaluate("() => { navigator.getGamepads = () => []; }")
 
+        # Touch: a finger steers by sliding from where it lands and fires
+        # while down; the on-screen SHOCK and PAUSE buttons work.
+        page.evaluate(
+            """() => {
+              const cv = document.querySelector("canvas");
+              window.touchAt = (type, x, y, id) => {
+                const r = cv.getBoundingClientRect();
+                cv.dispatchEvent(new PointerEvent(type, { pointerType: "touch",
+                  pointerId: id, bubbles: true, button: 0,
+                  clientX: r.left + (x * r.width) / 640,
+                  clientY: r.top + (y * r.height) / 400 }));
+              };
+            }"""
+        )
+        page.evaluate("touchAt('pointerdown', 300, 200, 7)")
+        page.evaluate("touchAt('pointermove', 360, 200, 7)")
+        page.wait_for_timeout(80)
+        assert page.evaluate("__tr.steer.device") == "touch"
+        assert page.evaluate("__tr.steer.control") > 0.8
+        assert page.evaluate("__tr.game.touch") is True
+        assert page.evaluate("__tr.game.bullets.length") > 0
+        shot("touch")
+        page.evaluate("touchAt('pointerup', 360, 200, 7)")
+        page.wait_for_timeout(80)
+        assert page.evaluate("__tr.steer.control") == 0
+        page.evaluate("__tr.game.charges = 2")
+        box = page.evaluate("TR.TUNING.input.touch.shock")
+        page.evaluate(f"touchAt('pointerdown', {box[0] + 10}, {box[1] + 10}, 8)")
+        page.evaluate(f"touchAt('pointerup', {box[0] + 10}, {box[1] + 10}, 8)")
+        assert page.evaluate("__tr.game.charges") == 1
+        box = page.evaluate("TR.TUNING.input.touch.pause")
+        page.evaluate(f"touchAt('pointerdown', {box[0] + 10}, {box[1] + 10}, 9)")
+        assert mode() == "paused"
+        page.keyboard.press("Escape")
+        assert mode() == "play"
+        assert errors == [], errors
+
         # Force the finish and let the service stop begin.
         page.evaluate("__tr.game.p.z=__tr.game.track.len-2")
         page.wait_for_timeout(1600)

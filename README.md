@@ -15,6 +15,8 @@ Open `index.html` in a desktop browser, or serve this directory with `python -m 
 - P or Esc: pause/resume; M: mute.
 - Optional mouse steering in Options. Move pointer left/right of screen center.
 - Keys, mouse and stick can all be used in one run: whichever moved last steers.
+- Touch: put a finger down anywhere and slide it left or right to steer; it fires while down. On-screen SHOCK and PAUSE buttons appear once the screen is touched. Menus are tapped.
+- First-time banners explain each new thing once; Options > TIPS turns them off (or back on, showing them all again).
 - Options also holds the stick deadzone, 0.05 to 0.25 (left and right change it; it is saved).
 
 Choose Vector, Viper or Bulwark before starting. Collect stars, hit hyperspeed plates, use ramps and shockwaves, reach the finish before time expires. Star targets award an extra shockwave; missing a target does not fail a completed course. After the finish a credit tally shows what the run paid, line by line (Fire or Enter skips it, and again opens the shop). Credits buy three levels of each of five upgrades. The vehicle pulls onto a trackside service platform after finishing; the camera elevates, the side panel slides in, and the vehicle mesh shows animated parts being fitted. Upgrades remain attached during future runs; hull is restored for the next course. High score, vehicle and options are saved locally when browser storage is available.

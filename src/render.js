@@ -2006,6 +2006,20 @@
         this.text(game.message, 320, 63, "#121f2e", 2, "center");
         this.text(game.message, 320, 61, "#f4d475", 2, "center");
       }
+      // Once a finger has been seen: on-screen SHOCK and PAUSE buttons.
+      if (game.touch) {
+        const T = TR.TUNING.input.touch,
+          box = ([x, y, w, h], label, on) => {
+            this.g.globalAlpha = 0.6;
+            this.rect(x, y, w, h, on ? "#3a2f6a" : "#1b2433");
+            this.g.globalAlpha = 1;
+            this.line(x, y, x + w, y, "#c4b5ef", 1);
+            this.line(x, y + h, x + w, y + h, "#c4b5ef", 1);
+            this.text(label, x + w / 2, y + h / 2 - 4, "#e9e2ff", 1, "center");
+          };
+        box(T.shock, "SHOCK " + game.charges, game.charges > 0);
+        box(T.pause, "II", false);
+      }
       if (game.mode === "countdown") {
         this.text(Math.ceil(game.count), 320, 153, "#172637", 9, "center");
         this.text(Math.ceil(game.count), 318, 150, "#f4d475", 9, "center");

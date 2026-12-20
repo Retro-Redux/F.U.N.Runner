@@ -216,6 +216,15 @@ const TR = (() => {
       // A device has moved when its steering has changed by more than this.
       moveThreshold: 0.02,
       menuThreshold: 0.5, // stick deflection that counts as a menu press
+      // Touch: a finger down anywhere steers by sliding left or right from
+      // where it landed (`span` px of the 640 px screen for full steer) and
+      // fires while it is down. Two buttons show once a touch is seen:
+      // [x, y, w, h] in screen px.
+      touch: {
+        span: 70,
+        shock: [560, 292, 72, 50],
+        pause: [596, 40, 38, 30],
+      },
       buttons: {
         fire: 0, // also confirms in menus
         back: 1,
@@ -900,8 +909,8 @@ const TR = (() => {
   class Steer {
     constructor() {
       this.device = "keys";
-      this.value = { keys: 0, mouse: 0, pad: 0 };
-      this.mark = { keys: 0, mouse: 0, pad: 0 }; // value when it last moved
+      this.value = { keys: 0, mouse: 0, pad: 0, touch: 0 };
+      this.mark = { keys: 0, mouse: 0, pad: 0, touch: 0 }; // value when it last moved
     }
     report(device, v) {
       this.value[device] = v;

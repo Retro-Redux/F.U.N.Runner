@@ -9,6 +9,10 @@
     panel = new TR.TuningPanel(document, navigator);
   let pointer = 320,
     activePointer = false;
+  // Touch: the finger that steers (its id, where it landed, where it is).
+  const touch = { id: null, from: 0, at: 0 };
+  const inBox = ([x, y], [bx, by, bw, bh]) =>
+    x >= bx && x <= bx + bw && y >= by && y <= by + bh;
   const keyControl = () =>
     (held.has("ArrowRight") || held.has("KeyD") ? 1 : 0) -
     (held.has("ArrowLeft") || held.has("KeyA") ? 1 : 0);
@@ -92,6 +96,11 @@
   });
   cv.addEventListener("pointermove", (e) => {
     const [x, y] = coord(e);
+    if (e.pointerId === touch.id) {
+      touch.at = x;
+      return;
+    }
+    if (e.pointerType === "touch") return;
     pointer = x;
     const i = renderer.buttons.findIndex(
       (b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h,
@@ -101,7 +110,26 @@
   cv.addEventListener("pointerdown", (e) => {
     audio.init();
     const [x, y] = coord(e);
-    pointer = x;
+    // A finger in a race: the SHOCK and PAUSE buttons, or else it steers
+    // and fires. In menus a tap is a click.
+    if (e.pointerType === "touch") {
+      game.touch = true;
+      if (game.mode === "play" || game.mode === "countdown") {
+        const T = TR.TUNING.input.touch;
+        if (inBox([x, y], T.pause)) game.pause();
+        else if (inBox([x, y], T.shock)) {
+          if (game.mode === "play") game.shock();
+        } else if (touch.id === null) {
+          touch.id = e.pointerId;
+          touch.from = touch.at = x;
+          try {
+            cv.setPointerCapture(e.pointerId);
+          } catch {}
+        }
+        return;
+      }
+    }
+    if (e.pointerType !== "touch") pointer = x;
     if (game.mode === "tip") {
       game.closeTip();
       return;
@@ -125,7 +153,10 @@
     else if (game.mode === "retry") game.action();
   });
   for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
-    cv.addEventListener(event, () => (activePointer = false));
+    cv.addEventListener(event, (e) => {
+      if (e.pointerId === touch.id) touch.id = null;
+      else activePointer = false;
+    });
   cv.addEventListener("contextmenu", (e) => e.preventDefault());
   // Gamepad: polled every frame. The stick steers as a float from -1 to 1
   // with the deadzone removed; buttons act on the frame they go down.
@@ -221,17 +252,30 @@
     else steer.drop("mouse");
     if (pad.connected) steer.report("pad", pad.steer);
     else steer.drop("pad");
+    if (touch.id !== null)
+      steer.report(
+        "touch",
+        TR.clamp((touch.at - touch.from) / TR.TUNING.input.touch.span, -1, 1),
+      );
+    else steer.drop("touch");
     // Something new ahead: a banner says what it is, and play waits.
     game.checkTip();
     const control = steer.control,
-      // The mouse and the stick steer by degrees; keys and the d-pad do not.
+      // The mouse, the stick and a finger steer by degrees; keys and the
+      // d-pad do not.
       analog =
-        steer.device === "mouse" || (steer.device === "pad" && !pad.digital);
+        steer.device === "mouse" ||
+        steer.device === "touch" ||
+        (steer.device === "pad" && !pad.digital);
     while (acc >= TR.STEP) {
       game.update(
         TR.STEP,
         control,
-        activePointer || held.has("Space") || held.has("KeyZ") || pad.fire,
+        activePointer ||
+          touch.id !== null ||
+          held.has("Space") ||
+          held.has("KeyZ") ||
+          pad.fire,
         analog,
       );
       acc -= TR.STEP;
@@ -247,6 +291,7 @@
     pad,
     steer,
     panel,
+    touch,
     step(n, control = 0, fire = false, analog = false) {
       for (let i = 0; i < n; i++) game.update(TR.STEP, control, fire, analog);
       renderer.render(game);

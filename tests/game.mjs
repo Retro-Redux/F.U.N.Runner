@@ -3920,4 +3920,41 @@ for (let i = 0; i < TR.courses.length + 3; i++) {
         );
       }
 }
+// Touch: a finger steers as its own device, and once one is seen the race
+// shows SHOCK and PAUSE buttons inside the play area, clear of the HUD.
+{
+  const s = new TR.Steer();
+  s.report("keys", 0);
+  s.report("touch", 0.6);
+  check(s.device === "touch" && s.control === 0.6, "a finger steers once it moves");
+  s.drop("touch");
+  check(s.device === "keys" && s.control === 0, "a finger lifted hands back to the keys");
+  const T = TR.TUNING.input.touch;
+  check(
+    [T.shock, T.pause].every(
+      ([x, y, w, h]) => x >= 0 && x + w <= 640 && y >= 36 && y + h <= 350,
+    ),
+    "the touch buttons sit between the HUD bars",
+  );
+  const labels = [];
+  const any = new Proxy(function () {}, {
+    get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : any),
+    apply: () => any,
+    set: () => true,
+  });
+  const r = new TR.Renderer({ getContext: () => any });
+  const text = r.text;
+  r.text = function (str, ...rest) {
+    labels.push(String(str));
+    return text.call(this, str, ...rest);
+  };
+  const g = clearCourse(1);
+  g.time = 50;
+  r.render(g);
+  check(!labels.includes("II"), "no pause button before a finger is seen");
+  labels.length = 0;
+  g.touch = true;
+  r.render(g);
+  check(labels.includes("II") && labels.filter((l) => l === "SHOCK " + g.charges).length >= 1, "after a touch, SHOCK and PAUSE buttons show");
+}
 console.log(`${count} checks passed`);
