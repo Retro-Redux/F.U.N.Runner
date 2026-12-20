@@ -204,6 +204,9 @@ const TR = (() => {
   // measured from the floor.
   const TUNING = {
     startSpeed: 220, // u/s at launch
+    // The speed readout: MPH per u/s. The Vector's cruise reads 672 and its
+    // full boost 941, as the reference's 672 and 942.
+    mph: 0.56,
     // Gamepad. Steering is the left stick (or the d-pad); indices follow the
     // standard gamepad layout.
     input: {

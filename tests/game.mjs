@@ -3957,4 +3957,14 @@ for (let i = 0; i < TR.courses.length + 3; i++) {
   r.render(g);
   check(labels.includes("II") && labels.filter((l) => l === "SHOCK " + g.charges).length >= 1, "after a touch, SHOCK and PAUSE buttons show");
 }
+// The speed readout matches the reference: the Vector cruises at 672 MPH
+// and its full boost reads 941 (the reference's 942).
+{
+  const v = TR.SHIPS[0].speed;
+  check(
+    Math.round(v * TR.TUNING.mph) === 672 &&
+      Math.abs(Math.round(v * TR.TUNING.boost.multiplier * TR.TUNING.mph) - 942) <= 1,
+    "the Vector reads 672 MPH at cruise and about 942 boosted",
+  );
+}
 console.log(`${count} checks passed`);

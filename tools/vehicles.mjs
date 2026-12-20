@@ -131,8 +131,8 @@ const measure = (ship) => {
   out.roadWidth = 2 * limit;
   // Speed, boost, crash.
   out.speed = g.stat.speed;
-  out.mph = Math.round(g.stat.speed * 0.64);
-  out.boostMph = Math.round(g.stat.speed * T.boost.multiplier * 0.64);
+  out.mph = Math.round(g.stat.speed * T.mph);
+  out.boostMph = Math.round(g.stat.speed * T.boost.multiplier * T.mph);
   out.boost = g.boostTime;
   out.accel = g.stat.accel;
   out.hull = g.stat.armor;

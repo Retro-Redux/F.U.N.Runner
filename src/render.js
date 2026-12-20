@@ -1957,7 +1957,7 @@
       );
       this.text("SHOCK " + game.charges, 10, 383, "#c4b5ef", 1);
       this.text(
-        Math.round(p.v * 0.64) + " MPH",
+        Math.round(p.v * TR.TUNING.mph) + " MPH",
         320,
         357,
         p.boost > 0 ? "#85eadf" : "#f3e9cd",
