@@ -1011,7 +1011,7 @@
                   this.ring(b, inner, V),
                   this.ring(a, inner, U),
                 ],
-                this.mix(stripe ? "#f2c14e" : "#2a2a33", "#19233a", fi),
+                this.mix(stripe ? "#a9b2bc" : "#2a2a33", "#19233a", fi),
               );
               this.face(
                 [
@@ -1263,7 +1263,7 @@
               rr = r * (i % 2 ? 0.45 : 1);
             pts.push(x + Math.cos(a) * rr * w, y + Math.sin(a) * rr);
           }
-          this.poly(pts, "#ef493e");
+          this.poly(pts, TR.TUNING.look.roles.star);
           this.rect(x - 1, y - 1, 2, 2, "#ffedb5");
           break;
         }
@@ -1280,7 +1280,9 @@
                   this.ring(zz + 30, R - 1, b),
                   this.ring(zz + 30, R - 1, a),
                 ],
-                (i + Math.floor(game.clock * 10)) % 2 ? "#e7e25c" : "#44b6bd",
+                (i + Math.floor(game.clock * 10)) % 2
+                  ? TR.TUNING.look.roles.boost
+                  : TR.TUNING.look.roles.boostAlt,
               );
             }
           } else
@@ -1293,7 +1295,9 @@
                   [zz + 30, o.x + 35, R - 1],
                   [zz + 30, o.x - 35, R - 1],
                 ],
-                (i + Math.floor(game.clock * 10)) % 2 ? "#e7e25c" : "#44b6bd",
+                (i + Math.floor(game.clock * 10)) % 2
+                  ? TR.TUNING.look.roles.boost
+                  : TR.TUNING.look.roles.boostAlt,
               );
             }
           break;
@@ -1344,7 +1348,8 @@
           this.enemy(o, game);
           break;
         case "gate":
-          if (o.env === "tube") ring(50, 99, "#cb924c", o.gapAngle, o.a);
+          if (o.env === "tube")
+            ring(50, 99, TR.TUNING.look.roles.hazard, o.gapAngle, o.a);
           else {
             // Bars from each rail to the edge of the opening.
             const gate = TR.gateOpening(track, o);
@@ -1362,7 +1367,7 @@
                     [z, x2, R - 62],
                     [z, x1, R - 62],
                   ],
-                  i % 2 ? "#473c42" : "#e2ad4d",
+                  i % 2 ? "#2a2228" : TR.TUNING.look.roles.hazard,
                 );
               }
           }

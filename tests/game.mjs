@@ -545,6 +545,48 @@ const straightTube = (ship = 0, up = {}) => {
     `${S.perKills} kills earn a shockwave charge`,
   );
 }
+// Readability: every object colour stands out at least 3:1 against every
+// surface it can appear on, in every theme; no surface uses an object's
+// colour.
+{
+  const lum = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => {
+      const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a, b) => {
+    const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+    return (x + 0.05) / (y + 0.05);
+  };
+  const L = TR.TUNING.look,
+    objects = {
+      ...L.roles,
+      ...Object.fromEntries(Object.entries(L.enemy).map(([k, v]) => ["enemy " + k, v])),
+      "enemy fire": L.enemyFire,
+      "craft fire": L.playerFire,
+    };
+  let worst = Infinity,
+    where = "";
+  for (const th of TR.THEMES)
+    for (const surface of [...th.road, ...th.wall, th.stripe])
+      for (const [name, colour] of Object.entries(objects)) {
+        const r = ratio(colour, surface);
+        if (r < worst) [worst, where] = [r, `${name} on ${th.name} ${surface}`];
+      }
+  check(
+    worst >= 3,
+    `every object colour stands out 3:1 on every surface (lowest ${worst.toFixed(2)}: ${where})`,
+  );
+  const surfaces = new Set(
+    TR.THEMES.flatMap((th) => [...th.road, ...th.wall, th.stripe, th.rim, th.land]),
+  );
+  check(
+    Object.values(objects).every((c) => !surfaces.has(c)),
+    "no surface uses an object's colour",
+  );
+}
 // ---- Set pieces (playtest pass 2) ----
 // Every course has a set piece, called out once at the top of the screen a
 // little before it begins.

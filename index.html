@@ -87,71 +87,74 @@ const TR = (() => {
     },
   ];
   const THEMES = [
+    // Deep, saturated surfaces (about 0.72 saturation, as measured in the
+    // reference footage; see REFERENCE.md) so that every object's colour
+    // (TUNING.look.roles) stands out at least 3:1 against them.
     {
       name: "DESERT",
-      sky: "#477da9",
-      horizon: "#c5a77e",
-      land: "#a47850",
-      mount: "#775b69",
-      road: ["#c0aa8c", "#b49d80"],
-      wall: ["#ac4930", "#95623c"],
-      stripe: "#d6b58a",
-      rim: "#bdb1a0",
+      sky: "#27568c",
+      horizon: "#b88d53",
+      land: "#673a1d",
+      mount: "#6b1e45",
+      road: ["#663f1d", "#5a3719"],
+      wall: ["#66291d", "#562218"],
+      stripe: "#644c1c",
+      rim: "#b6945b",
     },
     {
       name: "VIOLET",
-      sky: "#35264b",
-      horizon: "#c17e91",
-      land: "#73526d",
-      mount: "#4f395f",
-      road: ["#777d98", "#686982"],
-      wall: ["#704586", "#503564"],
-      stripe: "#c385d0",
-      rim: "#f1b5de",
+      sky: "#6634bb",
+      horizon: "#e567bb",
+      land: "#6e237d",
+      mount: "#582177",
+      road: ["#4e2fa8", "#442994"],
+      wall: ["#5c1f70", "#4e1a5f"],
+      stripe: "#842584",
+      rim: "#e070ce",
     },
     {
       name: "INDUSTRIAL",
-      sky: "#526b80",
-      horizon: "#b3c6bc",
-      land: "#687b70",
-      mount: "#50616b",
-      road: ["#8b9696", "#76858a"],
-      wall: ["#427f75", "#315b58"],
-      stripe: "#79c7a0",
-      rim: "#c8e9b4",
+      sky: "#23587e",
+      horizon: "#4aa578",
+      land: "#164d44",
+      mount: "#16404f",
+      road: ["#184f55", "#15454a"],
+      wall: ["#134336", "#10382d"],
+      stripe: "#195b3a",
+      rim: "#55aa72",
     },
     {
       name: "NIGHT",
-      sky: "#10182f",
-      horizon: "#525a88",
-      land: "#303d58",
-      mount: "#242f50",
-      road: ["#626b91", "#535c7e"],
-      wall: ["#344479", "#263357"],
-      stripe: "#a15eae",
-      rim: "#d3a5d9",
+      sky: "#3842c9",
+      horizon: "#8a73ff",
+      land: "#2c3a9c",
+      mount: "#342994",
+      road: ["#2b4098", "#253885"],
+      wall: ["#2e2a97", "#27237f"],
+      stripe: "#682faa",
+      rim: "#c27af5",
     },
     {
       name: "CANYON",
-      sky: "#a66b66",
-      horizon: "#e6b27e",
-      land: "#aa6949",
-      mount: "#845356",
-      road: ["#b5a192", "#96857e"],
-      wall: ["#8a4e40", "#653a39"],
-      stripe: "#e4a35b",
-      rim: "#ffdb8b",
+      sky: "#9a2b3a",
+      horizon: "#bf8a56",
+      land: "#6d361f",
+      mount: "#6d1f32",
+      road: ["#733720", "#65301c"],
+      wall: ["#6d211f", "#5c1c1a"],
+      stripe: "#744420",
+      rim: "#c28f61",
     },
     {
       name: "FINAL",
-      sky: "#243a4e",
-      horizon: "#8fa6ae",
-      land: "#425e61",
-      mount: "#3c5367",
-      road: ["#87989c", "#6c828c"],
-      wall: ["#514a7b", "#383655"],
-      stripe: "#73bcbf",
-      rim: "#c4f3e9",
+      sky: "#285590",
+      horizon: "#49a2a2",
+      land: "#1a4a5c",
+      mount: "#213877",
+      road: ["#1c4d65", "#194359"],
+      wall: ["#442689", "#3a2074"],
+      stripe: "#1a585d",
+      rim: "#53a6a1",
     },
   ];
   const freshUp = () => ({
@@ -311,8 +314,27 @@ const TR = (() => {
       outline: "#141018", // dark edge round every enemy model's faces
       playerFire: "#59e8ff",
       playerFireCore: "#f4feff",
-      enemyFire: "#ff3fa4",
+      enemyFire: "#ff7ac4",
       enemyFireCore: "#fff0f8",
+      // Colours kept for these roles alone: no course surface uses them,
+      // and each stands out at least 3:1 against every surface it can be
+      // seen on (tested).
+      roles: {
+        star: "#b8ff3c",
+        boost: "#ffe63d",
+        boostAlt: "#fff6c8",
+        hazard: "#ff9a3c", // gates and debris
+      },
+      // The main colour of each enemy's body.
+      enemy: {
+        drone: "#ffb347",
+        armored: "#d4dde3",
+        block: "#ff9a3c",
+        mine: "#ff9a3c",
+        chaser: "#c9d2ff",
+        crawler: "#ffa35c",
+        flyer: "#e9e2cf",
+      },
       muzzle: 0.06, // s a muzzle flash shows when a laser fires
     },
     // A set piece is called out at the top of the screen this far before it.
@@ -4625,14 +4647,27 @@ const TR = (() => {
     };
     const blink = (rate, on, off) =>
       Math.floor(clock * rate + (o.z || 0) * 0.01) % 2 ? on : off;
+    // The body's own colour (TUNING.look.enemy), lighter on top, darker at
+    // the sides.
+    const key = TR.TUNING.look.enemy[o.kind] || "#cccccc",
+      tone = (m) =>
+        "#" +
+        [1, 3, 5]
+          .map((i) =>
+            Math.min(255, Math.round(parseInt(key.slice(i, i + 2), 16) * m))
+              .toString(16)
+              .padStart(2, "0"),
+          )
+          .join(""),
+      body = [key, tone(1.15), tone(0.72)];
     switch (o.kind) {
       case "drone": {
         // A hover pod: wide flat body, stub wings, a glass canopy and two red
         // engine lights at the back, bobbing over the surface.
         const bob = -14 - 3 * Math.sin(clock * 5 + (o.phase || 0));
-        box(0, bob, 0, 15, 5, 14, "#5b2d4a", "#8e4a6e", "#46223a");
-        box(-20, bob + 1, -2, 6, 2, 9, "#46223a", "#a85a80", "#3a1c30");
-        box(20, bob + 1, -2, 6, 2, 9, "#46223a", "#a85a80", "#3a1c30");
+        box(0, bob, 0, 15, 5, 14, ...body);
+        box(-20, bob + 1, -2, 6, 2, 9, tone(0.8), tone(1.05), tone(0.6));
+        box(20, bob + 1, -2, 6, 2, 9, tone(0.8), tone(1.05), tone(0.6));
         box(0, bob - 7, 3, 7, 3, 7, "#2b6f86", "#7fd6ef", "#1f5163");
         for (const s of [-9, 9])
           box(s, bob, -15, 3, 2, 1, blink(6, "#ff5a4a", "#9c2a22"), "#ff8d7d", "#7c1e18");
@@ -4643,12 +4678,12 @@ const TR = (() => {
       case "armored": {
         // A plated hauler seen from behind: a long armoured trailer with
         // ribs across its back, a low cab ahead, a beacon and tail lights.
-        box(0, -22, -8, 23, 20, 38, "#77838c", "#9aa7b0", "#5d676f");
+        box(0, -22, -8, 23, 20, 38, ...body);
         for (const y of [-34, -22, -10])
           box(0, y, -47, 24, 2, 1.5, "#3f474d", "#55606a", "#3f474d");
         for (const s of [-1, 1])
           box(s * 23.5, -22, -8, 1.5, 18, 30, "#4b545b", "#4b545b", "#4b545b");
-        box(0, -15, 38, 20, 15, 12, "#5a6670", "#7d8a93", "#48525a");
+        box(0, -15, 38, 20, 15, 12, tone(0.8), tone(0.95), tone(0.6));
         box(0, -44, 30, 3, 2, 3, blink(4, "#ffb431", "#6b4a12"), "#ffd27a", "#6b4a12");
         for (const s of [-16, 16])
           box(s, -9, -47.5, 4, 3, 1, o.dropping ? blink(12, "#ffb431", "#8a1c14") : "#e2392b", "#ff7a6a", "#8a1c14");
@@ -4656,15 +4691,15 @@ const TR = (() => {
       }
       case "block": {
         // Debris: two crates fallen across the way, one with hazard stripes.
-        box(-7, -13, 0, 14, 13, 14, "#b8642f", "#d9874d", "#8b4a24");
+        box(-7, -13, 0, 14, 13, 14, ...body);
         for (const x of [-15, -5, 5])
           box(x, -13, -14.5, 2.5, 12, 0.5, "#2a2224", "#2a2224", "#2a2224");
-        box(11, -9, 13, 10, 9, 10, "#a85a2b", "#cf7c44", "#7d4220");
+        box(11, -9, 13, 10, 9, 10, tone(0.9), tone(1.05), tone(0.65));
         break;
       }
       case "mine": {
         // A dropped mine: a low disc with spikes and a red light that blinks.
-        box(0, -4, 0, 10, 4, 10, "#3b3d44", "#5a5d66", "#2a2c31");
+        box(0, -4, 0, 10, 4, 10, ...body);
         for (const [x, z] of [[-12, 0], [12, 0], [0, -12], [0, 12]])
           box(x, -4, z, 2, 2, 2, "#8a8d96", "#b0b3bb", "#6a6d75");
         box(0, -9, 0, 3, 1.5, 3, blink(5, "#ff2a2a", "#5a1010"), "#ff6a6a", "#5a1010");
@@ -4672,7 +4707,7 @@ const TR = (() => {
       }
       case "chaser": {
         // A low wedge racer with a red stripe and a bright engine.
-        box(0, -9, 0, 20, 7, 26, "#3a3f52", "#5d6582", "#2b2f3e");
+        box(0, -9, 0, 20, 7, 26, ...body);
         box(0, -17, 4, 9, 3, 12, "#2b6f86", "#7fd6ef", "#1f5163");
         box(0, -16.5, -10, 21, 0.8, 9, "#d8342a", "#ff5a4a", "#a02420");
         box(0, -9, -27, 10, 4, 1, blink(14, "#9fefff", "#3e8fa3"), "#cff8ff", "#3e8fa3");
@@ -4681,9 +4716,9 @@ const TR = (() => {
       case "flyer": {
         // An interceptor: a dart with swept wings, a fin, a canopy and two
         // engines glowing at the back, where the craft sees it from.
-        box(0, 0, 0, 5, 4, 30, "#d8d0bc", "#efe7d2", "#b0a894");
-        faces.push({ color: "#c9c0aa", p: [[-6, 0, 10], [-40, 3, -18], [-34, 3, -24], [-6, 1, -14]] });
-        faces.push({ color: "#c9c0aa", p: [[6, 0, 10], [40, 3, -18], [34, 3, -24], [6, 1, -14]] });
+        box(0, 0, 0, 5, 4, 30, ...body);
+        faces.push({ color: tone(0.9), p: [[-6, 0, 10], [-40, 3, -18], [-34, 3, -24], [-6, 1, -14]] });
+        faces.push({ color: tone(0.9), p: [[6, 0, 10], [40, 3, -18], [34, 3, -24], [6, 1, -14]] });
         faces.push({ color: "#b8372a", p: [[0, -4, -12], [0, -18, -26], [0, -4, -28]] });
         box(0, -5, 12, 3, 2, 8, "#2b6f86", "#7fd6ef", "#1f5163");
         for (const s of [-7, 7])
@@ -4692,7 +4727,7 @@ const TR = (() => {
       }
       case "crawler": {
         // A wall crawler: a squat pod on four legs, clinging to the tube.
-        box(0, -12, 0, 11, 7, 11, "#4c6b2f", "#6f9645", "#38501f");
+        box(0, -12, 0, 11, 7, 11, ...body);
         const step = Math.sin(clock * 9 + (o.z || 0)) * 3;
         for (const [x, z, s] of [[-14, -8, 1], [14, -8, -1], [-14, 8, -1], [14, 8, 1]])
           box(x, -5, z + s * step, 3, 5, 2, "#2c3a1a", "#3c4f24", "#2c3a1a");
@@ -5718,7 +5753,7 @@ const TR = (() => {
                   this.ring(b, inner, V),
                   this.ring(a, inner, U),
                 ],
-                this.mix(stripe ? "#f2c14e" : "#2a2a33", "#19233a", fi),
+                this.mix(stripe ? "#a9b2bc" : "#2a2a33", "#19233a", fi),
               );
               this.face(
                 [
@@ -5970,7 +6005,7 @@ const TR = (() => {
               rr = r * (i % 2 ? 0.45 : 1);
             pts.push(x + Math.cos(a) * rr * w, y + Math.sin(a) * rr);
           }
-          this.poly(pts, "#ef493e");
+          this.poly(pts, TR.TUNING.look.roles.star);
           this.rect(x - 1, y - 1, 2, 2, "#ffedb5");
           break;
         }
@@ -5987,7 +6022,9 @@ const TR = (() => {
                   this.ring(zz + 30, R - 1, b),
                   this.ring(zz + 30, R - 1, a),
                 ],
-                (i + Math.floor(game.clock * 10)) % 2 ? "#e7e25c" : "#44b6bd",
+                (i + Math.floor(game.clock * 10)) % 2
+                  ? TR.TUNING.look.roles.boost
+                  : TR.TUNING.look.roles.boostAlt,
               );
             }
           } else
@@ -6000,7 +6037,9 @@ const TR = (() => {
                   [zz + 30, o.x + 35, R - 1],
                   [zz + 30, o.x - 35, R - 1],
                 ],
-                (i + Math.floor(game.clock * 10)) % 2 ? "#e7e25c" : "#44b6bd",
+                (i + Math.floor(game.clock * 10)) % 2
+                  ? TR.TUNING.look.roles.boost
+                  : TR.TUNING.look.roles.boostAlt,
               );
             }
           break;
@@ -6051,7 +6090,8 @@ const TR = (() => {
           this.enemy(o, game);
           break;
         case "gate":
-          if (o.env === "tube") ring(50, 99, "#cb924c", o.gapAngle, o.a);
+          if (o.env === "tube")
+            ring(50, 99, TR.TUNING.look.roles.hazard, o.gapAngle, o.a);
           else {
             // Bars from each rail to the edge of the opening.
             const gate = TR.gateOpening(track, o);
@@ -6069,7 +6109,7 @@ const TR = (() => {
                     [z, x2, R - 62],
                     [z, x1, R - 62],
                   ],
-                  i % 2 ? "#473c42" : "#e2ad4d",
+                  i % 2 ? "#2a2228" : TR.TUNING.look.roles.hazard,
                 );
               }
           }

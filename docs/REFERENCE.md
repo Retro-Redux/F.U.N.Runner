@@ -96,6 +96,19 @@ Measured on run A at 5 frames per second over about 150 s of play, from the exte
 - **On a wall** the craft sits about 0.19 of the screen width from the middle and rises to mid-height.
 - The play area here is the screen above the bottom HUD strip.
 
+## Colour: saturation and contrast
+
+Measured on six frames of run A (tube and flats: [A 0:25](https://youtu.be/U6CPtjyr19M?t=25), [A 3:09](https://youtu.be/U6CPtjyr19M?t=189), [A 6:48](https://youtu.be/U6CPtjyr19M?t=408), [A 10:03](https://youtu.be/U6CPtjyr19M?t=603), [A 13:15](https://youtu.be/U6CPtjyr19M?t=795), [A 18:01](https://youtu.be/U6CPtjyr19M?t=1081)), over the play area above the HUD strip. Saturation is HSV saturation per pixel; contrast is the WCAG ratio between the 90th and 10th percentile of relative luminance.
+
+| | Saturation, median | Saturation, 75th percentile | Contrast, p90 to p10 |
+|---|--:|--:|--:|
+| Reference (mean of 6 frames) | 0.71 | 0.77 | 2.7:1 |
+| F.U.N. Runner before playtest pass 2 | 0.43 | 0.49 | 3.7:1 |
+| F.U.N. Runner after (deep themes, 12 frames over 6 courses) | 0.70 | 0.72 | 2.7:1 |
+
+- Surfaces are strongly saturated and fairly close in brightness; objects stand out by colour rather than by a bright-dark scene.
+- Ours now keeps surfaces deep and saturated and gives each kind of object a colour of its own, bright enough to stand out at least 3:1 against every surface it can appear on (a test checks it).
+
 ## Speed
 
 | State | MPH | Source |

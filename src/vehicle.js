@@ -339,14 +339,27 @@
     };
     const blink = (rate, on, off) =>
       Math.floor(clock * rate + (o.z || 0) * 0.01) % 2 ? on : off;
+    // The body's own colour (TUNING.look.enemy), lighter on top, darker at
+    // the sides.
+    const key = TR.TUNING.look.enemy[o.kind] || "#cccccc",
+      tone = (m) =>
+        "#" +
+        [1, 3, 5]
+          .map((i) =>
+            Math.min(255, Math.round(parseInt(key.slice(i, i + 2), 16) * m))
+              .toString(16)
+              .padStart(2, "0"),
+          )
+          .join(""),
+      body = [key, tone(1.15), tone(0.72)];
     switch (o.kind) {
       case "drone": {
         // A hover pod: wide flat body, stub wings, a glass canopy and two red
         // engine lights at the back, bobbing over the surface.
         const bob = -14 - 3 * Math.sin(clock * 5 + (o.phase || 0));
-        box(0, bob, 0, 15, 5, 14, "#5b2d4a", "#8e4a6e", "#46223a");
-        box(-20, bob + 1, -2, 6, 2, 9, "#46223a", "#a85a80", "#3a1c30");
-        box(20, bob + 1, -2, 6, 2, 9, "#46223a", "#a85a80", "#3a1c30");
+        box(0, bob, 0, 15, 5, 14, ...body);
+        box(-20, bob + 1, -2, 6, 2, 9, tone(0.8), tone(1.05), tone(0.6));
+        box(20, bob + 1, -2, 6, 2, 9, tone(0.8), tone(1.05), tone(0.6));
         box(0, bob - 7, 3, 7, 3, 7, "#2b6f86", "#7fd6ef", "#1f5163");
         for (const s of [-9, 9])
           box(s, bob, -15, 3, 2, 1, blink(6, "#ff5a4a", "#9c2a22"), "#ff8d7d", "#7c1e18");
@@ -357,12 +370,12 @@
       case "armored": {
         // A plated hauler seen from behind: a long armoured trailer with
         // ribs across its back, a low cab ahead, a beacon and tail lights.
-        box(0, -22, -8, 23, 20, 38, "#77838c", "#9aa7b0", "#5d676f");
+        box(0, -22, -8, 23, 20, 38, ...body);
         for (const y of [-34, -22, -10])
           box(0, y, -47, 24, 2, 1.5, "#3f474d", "#55606a", "#3f474d");
         for (const s of [-1, 1])
           box(s * 23.5, -22, -8, 1.5, 18, 30, "#4b545b", "#4b545b", "#4b545b");
-        box(0, -15, 38, 20, 15, 12, "#5a6670", "#7d8a93", "#48525a");
+        box(0, -15, 38, 20, 15, 12, tone(0.8), tone(0.95), tone(0.6));
         box(0, -44, 30, 3, 2, 3, blink(4, "#ffb431", "#6b4a12"), "#ffd27a", "#6b4a12");
         for (const s of [-16, 16])
           box(s, -9, -47.5, 4, 3, 1, o.dropping ? blink(12, "#ffb431", "#8a1c14") : "#e2392b", "#ff7a6a", "#8a1c14");
@@ -370,15 +383,15 @@
       }
       case "block": {
         // Debris: two crates fallen across the way, one with hazard stripes.
-        box(-7, -13, 0, 14, 13, 14, "#b8642f", "#d9874d", "#8b4a24");
+        box(-7, -13, 0, 14, 13, 14, ...body);
         for (const x of [-15, -5, 5])
           box(x, -13, -14.5, 2.5, 12, 0.5, "#2a2224", "#2a2224", "#2a2224");
-        box(11, -9, 13, 10, 9, 10, "#a85a2b", "#cf7c44", "#7d4220");
+        box(11, -9, 13, 10, 9, 10, tone(0.9), tone(1.05), tone(0.65));
         break;
       }
       case "mine": {
         // A dropped mine: a low disc with spikes and a red light that blinks.
-        box(0, -4, 0, 10, 4, 10, "#3b3d44", "#5a5d66", "#2a2c31");
+        box(0, -4, 0, 10, 4, 10, ...body);
         for (const [x, z] of [[-12, 0], [12, 0], [0, -12], [0, 12]])
           box(x, -4, z, 2, 2, 2, "#8a8d96", "#b0b3bb", "#6a6d75");
         box(0, -9, 0, 3, 1.5, 3, blink(5, "#ff2a2a", "#5a1010"), "#ff6a6a", "#5a1010");
@@ -386,7 +399,7 @@
       }
       case "chaser": {
         // A low wedge racer with a red stripe and a bright engine.
-        box(0, -9, 0, 20, 7, 26, "#3a3f52", "#5d6582", "#2b2f3e");
+        box(0, -9, 0, 20, 7, 26, ...body);
         box(0, -17, 4, 9, 3, 12, "#2b6f86", "#7fd6ef", "#1f5163");
         box(0, -16.5, -10, 21, 0.8, 9, "#d8342a", "#ff5a4a", "#a02420");
         box(0, -9, -27, 10, 4, 1, blink(14, "#9fefff", "#3e8fa3"), "#cff8ff", "#3e8fa3");
@@ -395,9 +408,9 @@
       case "flyer": {
         // An interceptor: a dart with swept wings, a fin, a canopy and two
         // engines glowing at the back, where the craft sees it from.
-        box(0, 0, 0, 5, 4, 30, "#d8d0bc", "#efe7d2", "#b0a894");
-        faces.push({ color: "#c9c0aa", p: [[-6, 0, 10], [-40, 3, -18], [-34, 3, -24], [-6, 1, -14]] });
-        faces.push({ color: "#c9c0aa", p: [[6, 0, 10], [40, 3, -18], [34, 3, -24], [6, 1, -14]] });
+        box(0, 0, 0, 5, 4, 30, ...body);
+        faces.push({ color: tone(0.9), p: [[-6, 0, 10], [-40, 3, -18], [-34, 3, -24], [-6, 1, -14]] });
+        faces.push({ color: tone(0.9), p: [[6, 0, 10], [40, 3, -18], [34, 3, -24], [6, 1, -14]] });
         faces.push({ color: "#b8372a", p: [[0, -4, -12], [0, -18, -26], [0, -4, -28]] });
         box(0, -5, 12, 3, 2, 8, "#2b6f86", "#7fd6ef", "#1f5163");
         for (const s of [-7, 7])
@@ -406,7 +419,7 @@
       }
       case "crawler": {
         // A wall crawler: a squat pod on four legs, clinging to the tube.
-        box(0, -12, 0, 11, 7, 11, "#4c6b2f", "#6f9645", "#38501f");
+        box(0, -12, 0, 11, 7, 11, ...body);
         const step = Math.sin(clock * 9 + (o.z || 0)) * 3;
         for (const [x, z, s] of [[-14, -8, 1], [14, -8, -1], [-14, 8, -1], [14, 8, 1]])
           box(x, -5, z + s * step, 3, 5, 2, "#2c3a1a", "#3c4f24", "#2c3a1a");
