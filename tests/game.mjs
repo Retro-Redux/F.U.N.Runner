@@ -1888,7 +1888,36 @@ for (const [ship, up, label] of [
   const o = new TR.Game();
   o.mode = "options";
   o.move(-1);
-  check(o.selection === 4, "the options screen has five items");
+  check(o.selection === 5, "the options screen has six items");
+  // The sound test: every sound by name; pressing one plays it.
+  o.selection = 4;
+  o.action(4);
+  check(o.mode === "sounds", "the options open the sound test");
+  o.events.length = 0;
+  o.action(TR.SOUNDS.findIndex((s) => s[1] === "laser"));
+  check(
+    o.events.some((e) => e.type === "laser"),
+    "pressing a sound's name plays it",
+  );
+  o.move(-1);
+  check(
+    o.selection === TR.SOUNDS.length,
+    "the sound test lists every sound, then BACK",
+  );
+  o.action(o.selection);
+  check(o.mode === "options" && o.selection === 4, "BACK returns to the options");
+  // Every sound on the test screen, and every sound the game asks for, is
+  // one of the synthesized sounds (none falls through to the default beep).
+  const audio = fs.readFileSync("src/audio.js", "utf8"),
+    game = fs.readFileSync("src/game.js", "utf8"),
+    asked = new Set([
+      ...TR.SOUNDS.map((s) => s[1]),
+      ...[...game.matchAll(/emit\("([a-z]+)"/g)].map((m) => m[1]),
+      ...[...game.matchAll(/say\([^)]*,\s*"([a-z]+)"\)/g)].map((m) => m[1]),
+    ]);
+  asked.delete("select"); // menu moves use the default click on purpose
+  const missing = [...asked].filter((t) => !audio.includes(`case "${t}":`));
+  check(missing.length === 0, `every sound has its own voice (missing: ${missing.join(", ") || "none"})`);
   // There is no speech anywhere in the game.
   check(
     !/speechSynthesis|SpeechSynthesisUtterance|\bspeak\(/.test(
@@ -1905,10 +1934,10 @@ for (const [ship, up, label] of [
   renderer.render(o);
   const buttons = renderer.buttons;
   check(
-    buttons.length === 5 &&
+    buttons.length === 6 &&
       buttons.every((b, i) => b.y >= 140 && b.y + b.h <= 334) &&
       buttons.every((b, i) => !i || b.y >= buttons[i - 1].y + buttons[i - 1].h),
-    "its five buttons fit the panel without touching",
+    "its six buttons fit the panel without touching",
   );
 }
 // 7. The clock shows tenths of a second.

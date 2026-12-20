@@ -85,6 +85,26 @@ const TR = (() => {
       cost: 300,
     },
   ];
+  // The sound test screen: every sound by name, and the event that plays it.
+  const SOUNDS = [
+    ["ENGINE", "engine"],
+    ["LASER", "laser"],
+    ["ENEMY SHOT", "shot"],
+    ["EXPLOSION", "explode"],
+    ["CRASH", "hit"],
+    ["STAR", "star"],
+    ["PICKUP", "pickup"],
+    ["BOOST", "boost"],
+    ["SHOCKWAVE", "shock"],
+    ["MINE DROP", "mine"],
+    ["CHASER", "chaser"],
+    ["HULL BREACH", "warning"],
+    ["COUNTDOWN", "count"],
+    ["GO", "go"],
+    ["THRUSTER", "thrust"],
+    ["FINISH", "finish"],
+    ["OUT OF TIME", "fail"],
+  ];
   const THEMES = [
     // Deep, saturated surfaces (about 0.72 saturation, as measured in the
     // reference footage; see REFERENCE.md) so that every object's colour
@@ -825,6 +845,7 @@ const TR = (() => {
     rng,
     SHIPS,
     UPGRADES,
+    SOUNDS,
     THEMES,
     TUNING,
     deadzone,

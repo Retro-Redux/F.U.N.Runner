@@ -305,6 +305,13 @@
       } else if (this.mode === "options") {
         if (i < 3) this.toggle(["sound", "mouse", "calm"][i]);
         else if (i === 3) this.adjust(1, true);
+        else if (i === 4) {
+          this.mode = "sounds";
+          this.selection = 0;
+        } else this.back();
+      } else if (this.mode === "sounds") {
+        // Play the sound by name; the last item goes back.
+        if (i < TR.SOUNDS.length) this.emit(TR.SOUNDS[i][1]);
         else this.back();
       } else if (this.mode === "paused") {
         if (i === 0) this.resume();
@@ -350,6 +357,12 @@
       this.emit("select");
     }
     back() {
+      // The sound test goes back to the options, on its own item.
+      if (this.mode === "sounds") {
+        this.mode = "options";
+        this.selection = 4;
+        return;
+      }
       this.mode = "menu";
       this.selection = 0;
     }
@@ -371,7 +384,8 @@
     move(d) {
       const n = {
         menu: 4,
-        options: 5,
+        options: 6,
+        sounds: TR.SOUNDS.length + 1,
         service: 6,
         paused: 3,
         retry: 1,
@@ -546,6 +560,7 @@
         if (p.z < o.z || p.tube) return false;
         o.state = "behind";
         o.z = p.z - C.startBehind;
+        this.emit("chaser");
       }
       if (o.state === "behind") {
         o.z += (p.v + C.closing) * dt;

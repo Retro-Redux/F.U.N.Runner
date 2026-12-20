@@ -350,6 +350,28 @@
       );
     }
 
+    // The sound test: every sound by name in two columns, and BACK.
+    soundTest(game) {
+      this.rect(0, 0, W, H, "rgba(5,12,23,.78)");
+      this.text("SOUND TEST", 320, 52, "#f4cd7c", 3, "center");
+      this.text("ENTER PLAYS THE SOUND. ESC GOES BACK.", 320, 84, "#c2d2d1", 1, "center");
+      const items = [...TR.SOUNDS.map((s) => s[0]), "BACK"],
+        half = Math.ceil(items.length / 2);
+      items.forEach((label, i) =>
+        this.btn(
+          label,
+          i < half ? 80 : 330,
+          104 + (i % half) * 28,
+          230,
+          24,
+          game.selection === i,
+          () => {
+            game.selection = i;
+            game.action(i);
+          },
+        ),
+      );
+    }
     overlay(game, title, sub, items) {
       this.rect(0, 0, W, H, "rgba(5,12,23,.78)");
       this.poly(
@@ -1699,8 +1721,18 @@
             label: "STICK DEADZONE < " + game.deadzone.toFixed(2) + " >",
             action: () => game.action(3),
           },
+          {
+            label: "SOUND TEST",
+            action: () => {
+              game.selection = 4;
+              game.action(4);
+            },
+          },
           { label: "BACK", action: () => game.back() },
         ]);
+      } else if (game.mode === "sounds") {
+        this.background(game);
+        this.soundTest(game);
       } else if (game.mode === "retry") {
         this.world(game);
         this.overlay(

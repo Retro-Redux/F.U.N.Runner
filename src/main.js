@@ -50,7 +50,7 @@
     }
     if (k === "Escape" || k === "KeyP") {
       if (["play", "countdown", "paused"].includes(game.mode)) game.pause();
-      else if (["garage", "options", "map"].includes(game.mode)) game.back();
+      else if (["garage", "options", "sounds", "map"].includes(game.mode)) game.back();
       else if (game.mode === "retry" && k === "Escape") game.giveUp();
       return;
     }
@@ -136,7 +136,7 @@
   );
   const pauseOrBack = () => {
     if (["play", "countdown", "paused"].includes(game.mode)) game.pause();
-    else if (["garage", "options", "map"].includes(game.mode)) game.back();
+    else if (["garage", "options", "sounds", "map"].includes(game.mode)) game.back();
     else if (game.mode === "retry") game.giveUp();
   };
   function pollPad() {
