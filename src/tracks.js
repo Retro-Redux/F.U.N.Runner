@@ -135,6 +135,12 @@
     make(l / 2, -2 * deg, 0, more),
     make(l / 4, deg, 0, more),
   ];
+  // A long climb (or, with a negative angle, a descent) that ends higher
+  // (lower) than it began: it steepens to `deg` and levels out again.
+  const climb = (make, l, deg, turn = 0, more) => [
+    make(l / 2, turn / 2, deg, more),
+    make(l / 2, turn / 2, -deg, more),
+  ];
   // A corkscrew: a full turn of tunnel, climbing as it goes, so it passes
   // over where it began.
   const corkscrew = (l, turn, climb) => [
@@ -144,11 +150,11 @@
   // A flyover: a 270 degree turn on a bridge, climbing as it goes, that
   // crosses back over the road leading into it.
   const flyover = (l, turn) => [
-    road(l / 2, turn / 2, 5, { bridge: true }),
-    road(l / 2, turn / 2, -5, { bridge: true }),
+    road(l / 2, turn / 2, 9, { bridge: true }),
+    road(l / 2, turn / 2, -9, { bridge: true }),
     road(2400, 0, 0, { bridge: true }),
-    road(2200, 0, -5, { bridge: true }),
-    road(2200, 0, 5),
+    road(2600, 0, -9, { bridge: true }),
+    road(2600, 0, 9),
   ];
   const courses = [
     {
@@ -200,7 +206,7 @@
           },
         },
         {
-          segs: [...hill(road, 4800, 5), road(1600)],
+          segs: [...hill(road, 4800, 10), road(1600)],
           events: [A(300, 0, 8), A(2600, 0, 8), B(4200, 0)],
         },
         {
@@ -208,7 +214,7 @@
             tube(4500, -108),
             road(2600, 54),
             tube(4000, 81),
-            road(3000, -27),
+            ...climb(road, 3000, 6, -27),
             tube(4200, -72),
             road(2600, 36),
             tube(4000, 63),
@@ -261,12 +267,14 @@
             A(450, 0, 6, 0.3),
             B(1400, 0.3),
             A(2450, 0.15, 8, 0.45),
+            G(3300, 0.3),
             B(3650, 0.6),
             B(4800, 0.6),
             O(5400, -0.4, "armored"),
             A(5850, 0.55, 9, -0.55),
             D(7800, -0.45, 2),
             B(8800, 0.25),
+            D(11400, 0.3, 2),
             A(10900, 0, 8, -0.55),
             B(12200, -0.55),
             G(13200, -0.55),
@@ -304,17 +312,18 @@
         },
         {
           segs: [
-            tube(5100, -70),
+            ...climb(tube, 5100, -11, -70),
             road(2600, 20),
             tube(4000, 50),
             road(2600, 25),
             tube(5000, -45),
             road(3000, 30),
-            tube(4500, 50),
+            ...climb(tube, 4500, 11, 50),
             road(2400),
           ],
           events: [
             A(500, 0, 8, 0.5),
+            D(1100, -0.4, 2),
             B(1700, 0.5),
             G(2800, 0.5),
             A(3400, 0.5, 8, -0.6),
@@ -345,9 +354,9 @@
         {
           segs: [
             road(2800, 36),
-            tube(1500, 0, -6),
-            tube(3000, -108, 12),
-            tube(1500, 0, -6),
+            tube(1500, 0, -11),
+            tube(3000, -108, 22),
+            tube(1500, 0, -11),
             road(3500, 72, 0, { w: 115 }),
             tube(5100, 99),
             road(2400, -36),
@@ -386,20 +395,20 @@
           },
         },
         {
-          segs: [...dip(road, 6000, 5), road(1200)],
+          segs: [...dip(road, 6000, 10), road(1200)],
           events: [B(1000, 0), A(2500, 0, 8), D(4200, -0.3, 2)],
         },
         {
           segs: [
             tube(5000, -81),
             road(3000, 54),
-            tube(1500, 0, 6),
-            tube(3000, 108, -12),
-            tube(1500, 0, 6),
+            tube(1500, 0, 11),
+            tube(3000, 108, -22),
+            tube(1500, 0, 11),
             road(2600, -45),
-            tube(1500, 0, -6),
-            tube(3000, -99, 12),
-            tube(1500, 0, -6),
+            tube(1500, 0, -11),
+            tube(3000, -99, 22),
+            tube(1500, 0, -11),
             road(2400),
           ],
           events: [
@@ -422,7 +431,7 @@
           ],
         },
         {
-          segs: [road(2600, 50), tube(4400, -80), road(2400, 35)],
+          segs: [...climb(road, 2600, 10, 50), ...climb(tube, 4400, -12, -80), road(2400, 35)],
           events: [A(400, 0, 8, 0.4), O(2000, -0.5, "armored"), G(4000, 0.4), A(4600, 0.4, 8, -0.4), B(7600, 0)],
         }
       ],
@@ -475,7 +484,7 @@
           },
         },
         {
-          segs: [road(1500), ...corkscrew(9000, 360, 5), road(2000)],
+          segs: [road(1500), ...corkscrew(9000, 360, 8), road(2000)],
           events: [B(800, 0), A(2000, 0, 8, 0.6), D(5200, 0.5, 2), A(7600, 0, 8)],
         },
         {
@@ -508,7 +517,7 @@
           },
         },
         {
-          segs: [road(2400, -20), tube(4500, -50), road(2400)],
+          segs: [road(2400, -20), ...climb(tube, 4500, -12, -50), road(2400)],
           events: [A(400, 0, 8), B(1800, 0), D(3600, 0.4, 2), A(5500, 0, 8)],
         },
       ],
@@ -521,10 +530,10 @@
       parts: [
         {
           segs: [
-            road(3800, 54, 0, { w: 150 }),
-            ...hill(road, 6000, 8, { w: 150 }),
+            ...climb(road, 3800, 12, 54, { w: 150 }),
+            ...hill(road, 6000, 16, { w: 150 }),
             tube(3800, -81),
-            ...dip(road, 5200, 8, { w: 120 }),
+            ...dip(road, 5200, 16, { w: 120 }),
             road(2000, 36),
           ],
           events: [
@@ -563,11 +572,11 @@
         {
           segs: [
             road(3200, -54),
-            ...hill(road, 6000, 7),
-            tube(4500, 108),
-            ...dip(road, 5000, 7),
+            ...hill(road, 6000, 14),
+            ...climb(tube, 4500, -13, 108),
+            ...dip(road, 5000, 14),
             road(2400, -45),
-            ...hill(road, 5000, 9),
+            ...hill(road, 5000, 18),
             road(2600),
           ],
           events: [
@@ -587,7 +596,7 @@
           ],
         },
         {
-          segs: [...hill(road, 5200, 8), tube(4200, 70), road(2400, -30)],
+          segs: [...hill(road, 5200, 16), ...climb(tube, 4200, 12, 70), road(3600, -30)],
           events: [B(600, 0), A(2200, 0, 8), G(6600, -0.4), A(7400, -0.4, 8, 0.4), A(10600, 0, 8)],
         }
       ],
@@ -601,11 +610,11 @@
         {
           segs: [
             road(2600, 35),
-            tube(5800, 70),
+            ...climb(tube, 5800, 11, 70),
             road(3200, -50),
-            tube(1500, 0, -6),
-            tube(3400, -75, 12),
-            tube(1500, 0, -6),
+            tube(1500, 0, -11),
+            tube(3400, -75, 22),
+            tube(1500, 0, -11),
             road(3200),
           ],
           events: [
@@ -646,7 +655,7 @@
           },
         },
         {
-          segs: [road(1500), ...corkscrew(9000, -360, 5), road(2400)],
+          segs: [road(1500), ...corkscrew(9000, -360, 8), road(2400)],
           events: [B(800, 0), A(2000, 0, 8, -0.6), D(5500, -0.4, 2), A(8200, 0, 8)],
         },
         {
@@ -655,9 +664,9 @@
             left: {
               sign: "HIGH",
               segs: [
-                road(1500, -15, 8),
-                road(3000, 30, -16),
-                road(1500, -15, 8),
+                road(1500, -15, 14),
+                road(3000, 30, -28),
+                road(1500, -15, 14),
               ],
               events: [B(500, 0), A(2400, 0, 8), B(4400, 0)],
             },
@@ -671,8 +680,8 @@
         {
           segs: [
             tube(4300, 55),
-            ...hill(road, 5000, 7),
-            tube(4500, -50),
+            ...hill(road, 5000, 14),
+            ...climb(tube, 4500, -12, -50),
             road(2200, -20),
           ],
           events: [
@@ -748,9 +757,9 @@
   // BEGIN LIMITS (written by `node tools/limits.mjs --write`; do not edit by hand)
   const LIMITS = {
     campaign: [
-      [61, 55, 61, 53, 58, 57],
-      [51, 47, 51, 44, 48, 45],
-      [71, 63, 70, 62, 68, 66],
+      [61, 57, 61, 53, 59, 58],
+      [51, 49, 51, 44, 49, 46],
+      [71, 65, 70, 62, 69, 67],
     ],
     endless: [
       [57, 63, 52, 52, 57, 57, 58, 57, 57, 56, 53, 54],
@@ -1567,6 +1576,10 @@
       // the obstacle it was avoiding, pass that obstacle on its other side.
       const [low, high] = track.starReach(z),
         within = (t) => t >= low - 1e-9 && t <= high + 1e-9;
+      // Where an exit funnel's walls hold the craft lower than some vehicle
+      // can steer against the bend, no star goes.
+      const wall = track.funnelAt(z) - Q.exitFunnel.margin;
+      if (low > wall || high < -wall) return null;
       if (!within(theta)) {
         const pulled = clamp(theta, low, high);
         const options = [
