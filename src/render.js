@@ -361,8 +361,25 @@
       this.camZ = p.z - CAM.distance;
       this.trackFrames ??= new WeakMap();
       this.drawTrack = null;
-      this.cam = t.path(this.camZ);
-      this.camPos = [this.cam.x, this.cam.y, this.cam.z];
+      // The camera stands on the track behind the craft and looks at the
+      // craft's place on the track: on a straight that is straight ahead;
+      // over a crest, in a dip or round a bend it keeps the craft framed.
+      const at = t.path(this.camZ),
+        aim = t.centre(p.z),
+        dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2],
+        unit = (u) => {
+          const n = Math.hypot(...u) || 1;
+          return u.map((c) => c / n);
+        },
+        f = unit([aim[0] - at.x, aim[1] - at.y, aim[2] - at.z]),
+        r = unit(at.r.map((c, i) => c - dot(at.r, f) * f[i])),
+        d = [
+          f[1] * r[2] - f[2] * r[1],
+          f[2] * r[0] - f[0] * r[2],
+          f[0] * r[1] - f[1] * r[0],
+        ];
+      this.cam = { ...at, f, r, d };
+      this.camPos = [at.x, at.y, at.z];
       this.roll = game.camRoll * (1 - this.service);
       this.c = Math.cos(this.roll);
       this.s = Math.sin(this.roll);

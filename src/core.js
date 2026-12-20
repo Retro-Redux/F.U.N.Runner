@@ -578,7 +578,7 @@ const TR = (() => {
       // pickup radii are in track units and do not change with them. Set so
       // that, on a tube floor, the Vector spans about 0.22 of the screen
       // width with its centre 0.83 of the way down the play area, and the
-      // tube's far end sits 0.28 down, as in the reference footage before
+      // tube's far end sits about 0.26 down, as in the reference footage before
       // its craft gets fins. Further back with a longer lens than before, so
       // the craft is smaller while things ahead of it are no smaller.
       distance: 260, // u from the camera to the craft
@@ -587,7 +587,7 @@ const TR = (() => {
       eyeY: 0,
       // Screen row (px) of the point the camera looks straight at. Above the
       // middle of the play area, the view looks down the tube from above.
-      horizon: 124,
+      horizon: 117,
       // Projection scale in px, by speed: zoomed in a little at a standstill,
       // `focal` at cruise, and a clearly wider view at full boost, easing
       // between them as the speed changes. Things ahead are never drawn

@@ -100,209 +100,598 @@
   const O = (z, lane = 0, kind = "block") => [kind, z, lane];
   const G = (z, lane = 0) => ["gate", z, lane];
   const Q = (z, lane = 0) => ["shock", z, lane];
+  // Campaign courses, written in full as parts (see makeRoutes): shared
+  // stretches and forks. Lengths in u; turns and climbs in degrees.
+  //   road / tube (l, turn, climb, more): a stretch that turns its heading by
+  //     `turn` (+ right) and changes its climb by `climb` (+ up), both eased
+  //     over its length.
+  //   hill / dip: a crest (up, over, down) or a hollow, back to level.
+  //   S: out to one side and back onto the same line.
+  const DEG = PI / 180;
+  const road = (l, turn = 0, climb = 0, more = {}) => ({
+    type: "flat",
+    l,
+    w: 145,
+    turn: turn * DEG,
+    rise: -climb * DEG,
+    ...more,
+  });
+  const tube = (l, turn = 0, climb = 0, more = {}) => ({
+    type: "tube",
+    l,
+    w: 145,
+    turn: turn * DEG,
+    rise: -climb * DEG,
+    ...more,
+  });
+  const hill = (make, l, deg, more) => [
+    make(l / 4, 0, deg, more),
+    make(l / 2, 0, -2 * deg, more),
+    make(l / 4, 0, deg, more),
+  ];
+  const dip = (make, l, deg, more) => hill(make, l, -deg, more);
+  const S = (make, l, deg, more) => [
+    make(l / 4, deg, 0, more),
+    make(l / 2, -2 * deg, 0, more),
+    make(l / 4, deg, 0, more),
+  ];
+  // A corkscrew: a full turn of tunnel, climbing as it goes, so it passes
+  // over where it began.
+  const corkscrew = (l, turn, climb) => [
+    tube(l / 2, turn / 2, climb),
+    tube(l / 2, turn / 2, -climb),
+  ];
+  // A flyover: a 270 degree turn on a bridge, climbing as it goes, that
+  // crosses back over the road leading into it.
+  const flyover = (l, turn) => [
+    road(l / 2, turn / 2, 5, { bridge: true }),
+    road(l / 2, turn / 2, -5, { bridge: true }),
+    road(2400, 0, 0, { bridge: true }),
+    road(2200, 0, -5, { bridge: true }),
+    road(2200, 0, 5),
+  ];
   const courses = [
     {
       name: "TRAINING RUN",
       rows: true, // the tutorial course keeps its star rows
       hint: "FOLLOW THE STARS. HIT THE BOOST PLATES.",
       theme: 0,
-      target: 18,
-      segs: [
-        F(2600, 0.25),
-        T(4000, 0.75, 0.2),
-        F(2600, -0.35),
-        T(4200, -0.65),
-        F(2400, 0.2),
-      ],
-      events: [
-        A(500, 0, 8),
-        B(1550, 0),
-        D(2150, 0.55),
-        A(2900, 0, 7, 0.55),
-        B(4050, 0.55),
-        A(4700, 0.55, 8, -0.55),
-        O(5700, -0.85),
-        A(6780, 0, 6),
-        D(8900, 0.7),
-        A(9500, 0, 8, -0.5),
-        B(10700, -0.5),
-        O(11500, 0.65),
-        A(12000, -0.4, 7, 0.4),
-        Q(13700, 0),
-        A(14300, 0, 7), // ends before the finish
+      target: 61,
+      parts: [
+        {
+          segs: [
+            road(2600, 18),
+            tube(4000, -63),
+            road(2600, 45),
+            tube(4200, 90),
+            road(2400, -36),
+          ],
+          events: [
+            A(500, 0, 8),
+            B(1550, 0),
+            D(2150, 0.55),
+            A(2900, 0, 7, 0.55),
+            B(4050, 0.55),
+            A(4700, 0.55, 8, -0.55),
+            O(5700, -0.85),
+            A(6780, 0, 6),
+            D(8900, 0.7),
+            A(9500, 0, 8, -0.5),
+            B(10700, -0.5),
+            O(11500, 0.65),
+            A(12000, -0.4, 7, 0.4),
+            Q(13700, 0),
+            A(14300, 0, 7),
+          ],
+        },
+        {
+          fork: {
+            safe: "left",
+            left: {
+              sign: "STARS",
+              segs: S(road, 6000, -45),
+              events: [A(300, 0, 8, -0.4), A(2400, 0, 8, 0.4), A(4400, 0, 7)],
+            },
+            right: {
+              sign: "BOOST",
+              segs: S(road, 6000, 45),
+              events: [B(500, 0), B(1800, 0.3), B(3200, -0.3), B(4600, 0)],
+            },
+          },
+        },
+        {
+          segs: [...hill(road, 4800, 5), road(1600)],
+          events: [A(300, 0, 8), A(2600, 0, 8), B(4200, 0)],
+        },
+        {
+          segs: [
+            tube(4500, -108),
+            road(2600, 54),
+            tube(4000, 81),
+            road(3000, -27),
+            tube(4200, -72),
+            road(2600, 36),
+            tube(4000, 63),
+            road(2400),
+          ],
+          events: [
+            A(400, 0, 8),
+            B(1600, 0.5),
+            D(2600, -0.5),
+            A(3300, -0.5, 8, 0.5),
+            O(5200, 0.6),
+            A(5800, 0, 8, -0.4),
+            B(7300, -0.4),
+            A(8600, 0, 8, 0.5),
+            O(10000, -0.6),
+            A(11300, 0, 8),
+            Q(12500, 0),
+            A(13800, 0, 7, -0.4),
+            B(15400, -0.4),
+            D(16400, 0.5),
+            A(17700, 0, 8, 0.4),
+            O(19500, 0.6),
+            A(20300, 0, 8),
+            B(22200, 0),
+            A(23600, 0, 7),
+            A(25400, 0, 6),
+          ],
+        },
+        {
+          segs: [road(2400, -40), tube(4200, 70), road(2600, -45), road(1600)],
+          events: [A(400, 0, 8, -0.4), B(1800, -0.4), A(3200, 0, 8, 0.5), O(5200, -0.6), A(7000, 0, 8), A(9200, 0, 6)],
+        }
       ],
     },
     {
       name: "BOOST BOULEVARD",
-      hint: "CHAIN BOOSTS FOR MAXIMUM SPEED.",
+      hint: "CHAIN BOOSTS. THE FLYOVER CROSSES BACK OVER THE ROAD.",
       theme: 1,
       target: 24,
-      segs: [
-        F(2200, -0.3),
-        T(5100, 1, 0.3),
-        F(3300, -0.6),
-        T(5100, -1, -0.2),
-        F(2200, 0.2),
-      ],
-      events: [
-        A(450, 0, 6, 0.3),
-        B(1400, 0.3),
-        A(2450, 0.15, 8, 0.45),
-        B(3650, 0.6),
-        B(4800, 0.6),
-        O(5400, -0.4, "armored"),
-        A(5850, 0.55, 9, -0.55),
-        D(7800, -0.45, 2),
-        B(8800, 0.25),
-        A(10900, 0, 8, -0.55),
-        B(12200, -0.55),
-        G(13200, -0.55),
-        A(13900, -0.55, 8, 0.55),
-        B(15300, 0),
-        A(16500, 0, 7),
+      parts: [
+        {
+          segs: [
+            road(2200, -10),
+            tube(5100, 60),
+            road(3300, -35),
+            tube(5100, -55),
+            road(3200),
+          ],
+          events: [
+            A(450, 0, 6, 0.3),
+            B(1400, 0.3),
+            A(2450, 0.15, 8, 0.45),
+            B(3650, 0.6),
+            B(4800, 0.6),
+            O(5400, -0.4, "armored"),
+            A(5850, 0.55, 9, -0.55),
+            D(7800, -0.45, 2),
+            B(8800, 0.25),
+            A(10900, 0, 8, -0.55),
+            B(12200, -0.55),
+            G(13200, -0.55),
+            A(13900, -0.55, 8, 0.55),
+            B(16000, 0),
+          ],
+        },
+        {
+          segs: flyover(5600, 270),
+          events: [
+            B(300, 0),
+            A(900, 0, 8, 0.4),
+            B(2400, 0.4),
+            A(3600, 0.3, 8, -0.3),
+            B(5400, 0),
+            D(7000, 0.4, 2),
+            B(9000, 0),
+            A(10400, 0, 8),
+          ],
+        },
+        {
+          fork: {
+            safe: "right",
+            left: {
+              sign: "TUNNEL",
+              segs: [road(1200), tube(4800), road(1200)],
+              events: [G(2300, 0.4), O(3300, -0.5, "armored")],
+            },
+            right: {
+              sign: "BOOST",
+              segs: S(road, 6000, 45),
+              events: [B(600, 0), B(1900, -0.3), B(3200, 0.3), B(4500, 0)],
+            },
+          },
+        },
+        {
+          segs: [
+            tube(5100, -70),
+            road(2600, 20),
+            tube(4000, 50),
+            road(2600, 25),
+            tube(5000, -45),
+            road(3000, 30),
+            tube(4500, 50),
+            road(2400),
+          ],
+          events: [
+            A(500, 0, 8, 0.5),
+            B(1700, 0.5),
+            G(2800, 0.5),
+            A(3400, 0.5, 8, -0.6),
+            D(6200, -0.3, 2),
+            B(7600, 0),
+            A(8600, 0, 8, 0.6),
+            B(10000, 0.6),
+            G(11000, 0.6),
+            A(12400, 0, 7),
+            B(14300, 0),
+            O(15600, 0.5, "armored"),
+            A(16800, 0, 8, -0.5),
+            B(18900, -0.5),
+            G(20200, -0.5),
+            A(21000, -0.5, 8, 0.5),
+            B(23000, 0),
+            A(24200, 0, 7),
+          ],
+        },
       ],
     },
     {
       name: "IRON WORKS",
-      hint: "ARMOR RESISTS LASERS. SHOCKWAVES CLEAR THE WAY.",
+      hint: "TUNNELS DIVE UNDERGROUND. ARMOR RESISTS LASERS.",
       theme: 2,
       target: 25,
-      segs: [
-        F(2800, 0.4),
-        T(4500, -0.9),
-        F(3500, 0.6, 0, 115),
-        T(5100, 0.85, 0.2),
-        F(2400, -0.2),
-      ],
-      events: [
-        A(400, -0.2, 8),
-        D(1600, -0.2, 2),
-        Q(2400, 0),
-        A(3100, 0, 8, -0.6),
-        O(4250, 0.6, "armored"),
-        G(5000, 0.15),
-        A(5500, 0.15, 8, 0.4),
-        B(6650, 0.55),
-        O(8100, -0.6, "armored"),
-        D(8600, 0.15, 3),
-        A(11000, 0, 8, 0.5),
-        G(12200, 0.5),
-        D(13200, 0.5, 2),
-        B(14400, 0.3),
-        A(15100, 0.3, 8, -0.3),
-        A(17000, 0, 8),
+      parts: [
+        {
+          segs: [
+            road(2800, 36),
+            tube(1500, 0, -6),
+            tube(3000, -108, 12),
+            tube(1500, 0, -6),
+            road(3500, 72, 0, { w: 115 }),
+            tube(5100, 99),
+            road(2400, -36),
+          ],
+          events: [
+            A(400, -0.2, 8),
+            D(1600, -0.2, 2),
+            Q(2400, 0),
+            A(3100, 0, 8, -0.6),
+            G(4200, 0.15),
+            A(4800, 0.15, 8, 0.4),
+            B(6200, 0.5),
+            O(7200, -0.5, "armored"),
+            D(9400, 0.15, 3),
+            A(10500, 0, 8, 0.5),
+            G(13500, 0.5),
+            D(14500, 0.5, 2),
+            B(15200, 0.3),
+            A(15600, 0.3, 8, -0.3),
+            A(17600, 0, 8),
+          ],
+        },
+        {
+          fork: {
+            safe: "left",
+            left: {
+              sign: "TRUCKS",
+              segs: S(road, 6000, -45, { w: 150 }),
+              events: [O(1200, 0.5, "armored"), O(3400, -0.5, "armored"), B(5000, 0)],
+            },
+            right: {
+              sign: "GATES",
+              segs: [road(1200), tube(3600), road(1200)],
+              events: [G(1800, 0.4), G(2500, -0.4)],
+            },
+          },
+        },
+        {
+          segs: [...dip(road, 6000, 5), road(1200)],
+          events: [B(1000, 0), A(2500, 0, 8), D(4200, -0.3, 2)],
+        },
+        {
+          segs: [
+            tube(5000, -81),
+            road(3000, 54),
+            tube(1500, 0, 6),
+            tube(3000, 108, -12),
+            tube(1500, 0, 6),
+            road(2600, -45),
+            tube(1500, 0, -6),
+            tube(3000, -99, 12),
+            tube(1500, 0, -6),
+            road(2400),
+          ],
+          events: [
+            A(400, 0, 8, -0.5),
+            O(1800, 0.6, "armored"),
+            G(3000, -0.5),
+            A(3500, -0.5, 8, 0.5),
+            B(5600, 0.4),
+            D(6200, 0.15, 3),
+            A(8400, 0, 8, 0.5),
+            G(9600, 0.5),
+            B(10600, 0.2),
+            O(11800, -0.4, "armored"),
+            A(13200, 0, 8, -0.4),
+            B(14600, -0.3),
+            G(16000, -0.4),
+            A(16800, -0.4, 8, 0.4),
+            D(18300, 0.4, 2),
+            A(21000, 0, 8),
+          ],
+        },
+        {
+          segs: [road(2600, 50), tube(4400, -80), road(2400, 35)],
+          events: [A(400, 0, 8, 0.4), O(2000, -0.5, "armored"), G(4000, 0.4), A(4600, 0.4, 8, -0.4), B(7600, 0)],
+        }
       ],
     },
     {
       name: "NIGHT CIRCUIT",
-      hint: "READ THE TUNNEL MARKERS. STAY ON THE RACING LINE.",
+      hint: "THE CORKSCREW CLIMBS OVER ITSELF. STAY ON THE LINE.",
       theme: 3,
       target: 30,
-      segs: [
-        F(1900, 0.1),
-        T(5900, 1.3, 0.45),
-        F(2700, -0.7, -0.35),
-        T(6200, -1.2, 0.35),
-        F(2400, 0.35),
-      ],
-      events: [
-        A(450, 0, 8),
-        A(2250, 0, 9, 0.75),
-        B(3500, 0.75),
-        G(4350, 0.75),
-        A(4800, 0.75, 10, -1.35),
-        O(6100, 0.75, "armored"),
-        B(6800, -0.6),
-        D(8400, 0.25, 2),
-        A(10800, 0, 9, -0.65),
-        B(12150, -0.65),
-        G(13200, -0.65),
-        A(13900, -0.65, 10, 1.25),
-        D(15150, 0.6, 2),
-        B(16100, 0.6),
-        A(17300, 0, 9),
+      parts: [
+        {
+          segs: [
+            road(1900, 10),
+            tube(5900, 75),
+            road(2700, -40),
+            tube(6200, -70),
+            road(2400, 20),
+          ],
+          events: [
+            A(450, 0, 8),
+            A(2250, 0, 9, 0.75),
+            B(3500, 0.75),
+            G(4350, 0.75),
+            A(4800, 0.75, 10, -1.35),
+            O(6100, 0.75, "armored"),
+            B(6800, -0.6),
+            D(8400, 0.25, 2),
+            A(10800, 0, 9, -0.65),
+            B(12150, -0.65),
+            G(13200, -0.65),
+            A(13900, -0.65, 10, 1.25),
+            D(15150, 0.6, 2),
+            B(16100, 0.6),
+            A(17300, 0, 9),
+          ],
+        },
+        {
+          fork: {
+            safe: "right",
+            left: {
+              sign: "SHORT",
+              segs: [road(1000), tube(4000), road(1000)],
+              events: [G(1800, 0.4), O(2800, -0.4, "armored")],
+            },
+            right: {
+              sign: "WIDE",
+              segs: S(road, 6000, 45),
+              events: [B(700, 0), B(2200, 0.3), B(3800, -0.3)],
+            },
+          },
+        },
+        {
+          segs: [road(1500), ...corkscrew(9000, 360, 5), road(2000)],
+          events: [B(800, 0), A(2000, 0, 8, 0.6), D(5200, 0.5, 2), A(7600, 0, 8)],
+        },
+        {
+          segs: [tube(5000, -60), road(2500, 30), tube(5000, 55), road(2400)],
+          events: [
+            A(400, 0, 8, -0.5),
+            B(1500, -0.5),
+            G(2600, -0.5),
+            A(3300, -0.5, 10, 1.2),
+            D(6000, 0.3, 2),
+            A(7800, 0, 9, 0.6),
+            B(9000, 0.6),
+            G(10200, 0.6),
+            A(10900, 0.6, 9, -1.2),
+          ],
+        },
+        {
+          fork: {
+            safe: "left",
+            left: {
+              sign: "BOOST",
+              segs: S(road, 6000, -45),
+              events: [B(600, 0), B(1900, -0.3), B(3200, 0.3), B(4500, 0)],
+            },
+            right: {
+              sign: "GATES",
+              segs: [road(1000), tube(4000), road(1000)],
+              events: [G(1700, -0.4), G(2500, 0.4)],
+            },
+          },
+        },
+        {
+          segs: [road(2400, -20), tube(4500, -50), road(2400)],
+          events: [A(400, 0, 8), B(1800, 0), D(3600, 0.4, 2), A(5500, 0, 8)],
+        },
       ],
     },
     {
       name: "CANYON FLIGHT",
-      hint: "WIDE ROADS, TIGHT TUNNELS. KEEP YOUR SPEED.",
+      hint: "OVER THE RIDGE OR THROUGH IT. THE ROAD DROPS AWAY.",
       theme: 4,
       target: 26,
-      segs: [
-        F(3800, 0.7, 0.4, 150),
-        T(3800, -0.8),
-        F(5200, -0.8, -0.4, 120),
-        T(4500, 1.15, 0.3),
-        F(3200, -0.3),
-      ],
-      events: [
-        A(400, 0, 8, 0.4),
-        B(1550, 0.4),
-        A(4100, 0, 8, -0.55),
-        G(5300, -0.55),
-        D(5800, -0.55, 2),
-        B(6900, -0.55),
-        A(8100, -0.35, 7, 0.7),
-        O(9800, -0.4, "armored"),
-        A(13200, 0, 9, 0.65),
-        B(14400, 0.65),
-        G(15300, 0.65),
-        D(16000, 0.1, 3),
-        A(17800, 0, 8),
+      parts: [
+        {
+          segs: [
+            road(3800, 54, 0, { w: 150 }),
+            ...hill(road, 6000, 8, { w: 150 }),
+            tube(3800, -81),
+            ...dip(road, 5200, 8, { w: 120 }),
+            road(2000, 36),
+          ],
+          events: [
+            A(400, 0, 8, 0.4),
+            B(1550, 0.4),
+            A(4100, 0, 8, -0.55),
+            D(6200, -0.3, 2),
+            A(7600, 0, 8, 0.3),
+            G(11000, -0.55),
+            D(11600, -0.55, 2),
+            B(12800, -0.55),
+            A(14200, -0.35, 7, 0.7),
+            O(16800, -0.4, "armored"),
+            A(18400, 0, 8),
+          ],
+        },
+        {
+          fork: {
+            safe: "left",
+            left: {
+              sign: "HIGH",
+              segs: [
+                road(1500, -27, 8, { w: 150 }),
+                road(3000, 54, -16, { w: 150 }),
+                road(1500, -27, 8, { w: 150 }),
+              ],
+              events: [B(500, 0), A(2400, 0, 8), B(4400, 0)],
+            },
+            right: {
+              sign: "LOW",
+              segs: [road(1500, 27), tube(3000, -54), road(1500, 27)],
+              events: [G(2300, 0.3)],
+            },
+          },
+        },
+        {
+          segs: [
+            road(3200, -54),
+            ...hill(road, 6000, 7),
+            tube(4500, 108),
+            ...dip(road, 5000, 7),
+            road(2400, -45),
+            ...hill(road, 5000, 9),
+            road(2600),
+          ],
+          events: [
+            A(400, 0, 9, 0.65),
+            B(1600, 0.65),
+            G(3600, 0.3),
+            A(5200, 0, 8),
+            D(6600, 0.1, 3),
+            A(10200, 0, 8, -0.4),
+            B(13700, 0),
+            O(15400, 0.4, "armored"),
+            A(16800, 0, 8, 0.4),
+            B(20000, 0.3),
+            A(22500, 0, 8),
+            D(24500, -0.3, 2),
+            A(26800, 0, 8),
+          ],
+        },
+        {
+          segs: [...hill(road, 5200, 8), tube(4200, 70), road(2400, -30)],
+          events: [B(600, 0), A(2200, 0, 8), G(6600, -0.4), A(7400, -0.4, 8, 0.4), A(10600, 0, 8)],
+        }
       ],
     },
     {
       name: "ULTIMATE CIRCUIT",
-      hint: "EVERY SYSTEM AT THE LIMIT. MAKE EVERY SECOND COUNT.",
+      hint: "EVERYTHING AT ONCE. MAKE EVERY SECOND COUNT.",
       theme: 5,
       target: 36,
-      segs: [
-        F(2600, 0.6),
-        T(5800, 1.25, 0.35),
-        F(3200, -0.9),
-        T(6400, -1.3, -0.35),
-        F(4600, 0.7, 0.3, 125),
-        T(4300, 0.8),
-        F(2200, -0.2),
-      ],
-      events: [
-        A(400, 0, 8, 0.35),
-        B(1500, 0.35),
-        D(2050, -0.4, 2),
-        A(2900, 0, 10, 0.7),
-        B(4150, 0.7),
-        G(5100, 0.7),
-        A(5550, 0.7, 11, -1.35),
-        O(7000, 0.7, "armored"),
-        B(7550, -0.65),
-        D(10400, 0.6, 3),
-        A(11900, 0, 9, -0.65),
-        G(13100, -0.65),
-        B(13900, -0.65),
-        A(15000, -0.65, 10, 1.3),
-        G(16300, 0.65),
-        D(16900, 0.65, 2),
-        A(18600, 0, 7, 0.4),
-        O(21300, -0.55, "armored"),
-        Q(22000, 0),
-        A(23000, 0, 9, -0.6),
-        B(24300, -0.6),
-        G(25400, -0.6),
-        A(26000, -0.6, 9, 0.6),
-        A(27400, 0, 6),
+      parts: [
+        {
+          segs: [
+            road(2600, 35),
+            tube(5800, 70),
+            road(3200, -50),
+            tube(1500, 0, -6),
+            tube(3400, -75, 12),
+            tube(1500, 0, -6),
+            road(3200),
+          ],
+          events: [
+            A(400, 0, 8, 0.35),
+            B(1500, 0.35),
+            D(2050, -0.4, 2),
+            A(2900, 0, 10, 0.7),
+            B(4150, 0.7),
+            G(5100, 0.7),
+            A(5550, 0.7, 11, -1.35),
+            O(7000, 0.7, "armored"),
+            B(7550, -0.65),
+            D(10400, 0.6, 3),
+            A(11900, 0, 9, -0.65),
+            G(13100, -0.65),
+            B(13900, -0.65),
+            A(15000, -0.65, 10, 1.3),
+            B(19000, 0),
+          ],
+        },
+        {
+          segs: flyover(5600, -270),
+          events: [B(300, 0), A(1200, 0, 8, -0.4), D(3000, -0.3, 2), B(6000, 0), A(8000, 0, 8)],
+        },
+        {
+          fork: {
+            safe: "right",
+            left: {
+              sign: "SHORT",
+              segs: [road(1000), tube(4000), road(1000)],
+              events: [G(1700, 0.4), O(2700, -0.4, "armored")],
+            },
+            right: {
+              sign: "BOOST",
+              segs: S(road, 6000, 45),
+              events: [B(600, 0), B(1900, -0.3), B(3200, 0.3), B(4500, 0)],
+            },
+          },
+        },
+        {
+          segs: [road(1500), ...corkscrew(9000, -360, 5), road(2400)],
+          events: [B(800, 0), A(2000, 0, 8, -0.6), D(5500, -0.4, 2), A(8200, 0, 8)],
+        },
+        {
+          fork: {
+            safe: "left",
+            left: {
+              sign: "HIGH",
+              segs: [
+                road(1500, -15, 8),
+                road(3000, 30, -16),
+                road(1500, -15, 8),
+              ],
+              events: [B(500, 0), A(2400, 0, 8), B(4400, 0)],
+            },
+            right: {
+              sign: "LOW",
+              segs: [road(1500, 15), tube(3000, -30), road(1500, 15)],
+              events: [G(2300, -0.3)],
+            },
+          },
+        },
+        {
+          segs: [
+            tube(4300, 55),
+            ...hill(road, 5000, 7),
+            tube(4500, -50),
+            road(2200, -20),
+          ],
+          events: [
+            A(400, 0, 8, -0.6),
+            B(1800, -0.6),
+            G(2900, -0.6),
+            A(3600, -0.6, 9, 0.6),
+            O(5600, 0.4, "armored"),
+            Q(6400, 0),
+            A(7400, 0, 8),
+            G(11000, 0.5),
+            A(11600, 0.5, 9, -0.5),
+            A(14000, 0, 6),
+          ],
+        },
       ],
     },
   ];
-  // Extended authored legs: same course vocabulary, with signed bends, lanes and elevation
-  // explicitly varied per leg. No random generation in the campaign.
-  const legPlans = [
-    [1, -1, 1, -1],
-    [1, -1, -1, 1],
-    [1, 1, -1, 1],
-    [1, -1, 1, 1],
-    [1, -1, -1, 1],
-    [1, -1, 1],
-  ];
+  // Endless sectors repeat their authored block, mirrored leg by leg.
   function extend(def, plan, scale = 1) {
     let z = 0;
     const segs = [],
@@ -359,9 +748,9 @@
   // BEGIN LIMITS (written by `node tools/limits.mjs --write`; do not edit by hand)
   const LIMITS = {
     campaign: [
-      [58, 64, 68, 67, 67, 65],
-      [49, 54, 56, 55, 55, 53],
-      [67, 73, 78, 77, 79, 78],
+      [61, 55, 61, 53, 58, 57],
+      [51, 47, 51, 44, 48, 45],
+      [71, 63, 70, 62, 68, 66],
     ],
     endless: [
       [57, 63, 52, 52, 57, 57, 58, 57, 57, 56, 53, 54],
@@ -415,9 +804,7 @@
       };
     }
     if (def.parts) return makeRoutes(def, index, endless, seed, ship);
-    if (!endless)
-      def = extend(def, legPlans[index], index === 1 || index === 3 ? 1.1 : 1);
-    else {
+    {
       const len = def.segs.reduce((a, b) => a + b.l, 0),
         n = Math.ceil(65000 / len);
       def = extend(
@@ -523,12 +910,12 @@
       routes[choice.join("")] = track;
     }
     const all = Object.values(routes);
-    const target = Math.min(...all.map((t) => t.target)),
-      gold = Math.min(...all.map((t) => t.goldStars));
+    // One star target for every route; gold goes by the route driven.
+    const target = Math.min(...all.map((t) => t.target));
     for (const track of all) {
       track.routes = routes;
       track.target = target;
-      track.goldStars = gold;
+      track.goldStars = Math.max(track.goldStars, target);
       track.route = (k, side) => {
         const c = track.choice.slice();
         c[k] = side;
@@ -585,8 +972,11 @@
       const i = segs.indexOf(s),
         prev = segs[i - 1],
         next = segs[i + 1],
-        a = TR.smooth(1 - Math.max(0, z - s.z0) / TUNING.track.portalBlend),
-        b = TR.smooth(1 - Math.max(0, s.z1 - z) / TUNING.track.portalBlend);
+        // A short segment blends over at most half its length at each end,
+        // so its two ends never pull on each other.
+        span = Math.min(TUNING.track.portalBlend, s.l / 2),
+        a = TR.smooth(1 - Math.max(0, z - s.z0) / span),
+        b = TR.smooth(1 - Math.max(0, s.z1 - z) / span);
       const blend = Math.max(
         prev?.type === "tube" ? a : 0,
         next?.type === "tube" ? b : 0,

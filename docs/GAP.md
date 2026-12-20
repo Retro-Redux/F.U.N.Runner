@@ -12,7 +12,7 @@ Ordered with the biggest gameplay difference first. "Original" claims are source
 | 6 | A boost lasts about 4.5 s, at 1.4 times cruise. | Lasts 2.1 s (times vehicle factor), at 1.65 times top speed. | `src/game.js` | a044930 |
 | 7 | Time limits are tight; an expert often finishes with under 2 s. No mid-level time additions. | Limits of 61–78 s plus checkpoint bonuses; with damage disabled and no steering, courses 1 and 2 finish with 14–25 s spare. | `src/tracks.js`, `src/game.js` | 665d18b |
 | 8 | 23 levels of 35–90 s, three of them challenges plus a distance finale. | 6 courses plus endless sectors; no challenge levels. | `src/tracks.js` |  |
-| 9 | Routes fork and rejoin on several levels. | A single path only. | `src/tracks.js`, `src/render.js` |  |
+| 9 | Routes fork and rejoin on several levels. | A single path only. | `src/tracks.js`, `src/render.js` || 18f46e9 (forks), playtest-2 courses |
 | 10 | Construction stretches slow you; open roofs, ramps and warning signs mark them. | No construction section type. | `src/tracks.js`, `src/render.js` |  |
 | 11 | Narrow tunnels are a distinct section type. | One tunnel radius; only the flats vary in width. | `src/core.js`, `src/tracks.js` |  |
 | 12 | Vehicles move along the track, some armoured and indestructible, and flying attackers appear to shoot. | Static blocks and barrier gates, drones that only bob, and no enemy fire. | `src/tracks.js`, `src/game.js` | 54cc5f5 |
@@ -46,6 +46,8 @@ Rows 30 to 33 were added in the review pass; row 34 in playtest pass 2. Rows 32 
 Row 12 note: traffic speed is relative to the player's vehicle by design. Traffic drives at a share of the cruise speed of the vehicle being flown (`TUNING.traffic.speedShare`, `armoredSpeedShare`), not at a fixed speed, so every vehicle closes on it at the same rate relative to its own pace and meets it at the same places.
 
 Exit funnels (playtest pass 2, owner's design, not from the reference): over the last stretch of a tunnel that opens onto a road, striped guide walls close in and carry the craft down to the floor, so it rolls out onto the road instead of dropping off a wall. A gate with its barrier on the natural line stands before each funnel, so a craft that never steers is still caught at exits.
+
+Courses note (playtest pass 2): the six courses are rewritten in full on a true 3D track: big turns, hills and dips, tunnels that dive and climb, a 270 degree flyover that crosses back over its own road (course 2), a corkscrew tunnel that climbs over itself (course 4), and forks on every course that rejoin, each with a sign naming its branches. Our design, not the reference's levels.
 
 Row 20 note: ramps are gone by the owner's choice (playtest pass 2): no ramps, jump stars or jump sound on any course or endless sector. A craft dropped from a tunnel wall still falls (`TUNING.fall`). Deliberate departure from the reference.
 

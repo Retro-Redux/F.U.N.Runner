@@ -494,16 +494,18 @@ for (let i = 0; i < TR.courses.length; i++) {
     stars
       .filter((o) => t.threatsAt(o.z).length === 0)
       .every((o) => {
-        const wall = t.funnelAt(o.z) - q.exitFunnel.margin;
+        // On the line, but never where some vehicle cannot hold the craft
+        // (starReach), above objectMaxAngle, or outside an exit funnel.
+        const wall = t.funnelAt(o.z) - q.exitFunnel.margin,
+          [low, high] = t.starReach(o.z),
+          on = TR.clamp(
+            t.naturalAngle(o.z) - (t.rows ? o.lane * q.laneOffset : 0),
+            low,
+            high,
+          ),
+          top = Math.min(wall, q.objectMaxAngle);
         return (
-          Math.abs(
-            TR.angle(o.a, Math.PI / 2) -
-              TR.clamp(
-                t.naturalAngle(o.z) - (t.rows ? o.lane * q.laneOffset : 0),
-                -wall,
-                wall,
-              ),
-          ) < 1e-9
+          Math.abs(TR.angle(o.a, Math.PI / 2) - TR.clamp(on, -top, top)) < 1e-9
         );
       }),
     `course ${i + 1}: tunnel stars are on the natural line`,
@@ -1915,11 +1917,13 @@ for (const [ship, up, label] of [
   for (const z of ground)
     if (rows.length && z - rows.at(-1).at(-1) < gap * 1.5) rows.at(-1).push(z);
     else rows.push([z]);
-  const authored = TR.courses[0].events.filter((e) => e[0] === "stars");
-  const laps = rows.length / authored.length;
+  // The rows written for the route taken by keeping left at every fork.
+  const authored = TR.courses[0].parts
+    .flatMap((p) => (p.fork ? p.fork.left.events : p.events))
+    .filter((e) => e[0] === "stars");
   check(
-    laps === 4 &&
-      rows.every((r, i) => r.length === authored[i % authored.length][3]),
+    rows.length === authored.length &&
+      rows.every((r, i) => r.length === authored[i][3]),
     `all ${rows.length} rows are there, each with every one of its stars`,
   );
   check(
@@ -1956,7 +1960,7 @@ for (const [ship, up, label] of [
   const t = TR.makeTrack(0);
   check(
     t.goldStars === Math.round(M.rowsGoldShare * t.starTotal) &&
-      t.goldStars === 153 &&
+      t.goldStars === 147 &&
       t.target === 61,
     `course 1: target ${t.target}, gold at ${t.goldStars} of ${t.starTotal} stars`,
   );
