@@ -3847,35 +3847,9 @@ const TR = (() => {
         190 + (p.x - (minX + maxX) / 2) * sc,
         238 + (p.y - minY / 2) * sc,
       ];
-      for (let i = 1; i < pts.length; i++) {
-        let a = pos(pts[i - 1]),
-          b = pos(pts[i]);
-        this.line(
-          ...a,
-          ...b,
-          t.segAt(pts[i].z).type === "tube" ? "#72c4ae" : "#829fd0",
-          4,
-        );
-      }
-      for (const o of t.objects) {
-        if (!["boost", "ramp"].includes(o.kind)) continue;
-        const p = pos({ x: t.path(o.z).x, y: -o.z * 0.45 });
-        this.rect(
-          p[0] - 2,
-          p[1] - 2,
-          5,
-          5,
-          o.kind === "boost"
-            ? "#f2d252"
-            : o.kind === "ramp"
-              ? "#e87b49"
-              : "#e9f3d8",
-        );
-      }
-      let a = pos(pts[0]),
-        b = pos(pts.at(-1));
-      this.rect(a[0] - 3, a[1] - 3, 7, 7, "#f2ebd3");
-      this.rect(b[0] - 4, b[1] - 4, 9, 9, "#e55446");
+      // The route only: one line for the road, nothing marked on it.
+      for (let i = 1; i < pts.length; i++)
+        this.line(...pos(pts[i - 1]), ...pos(pts[i]), "#9fc3cf", 4);
       this.text("TIME LIMIT", 383, 121, "#9db7c0", 1);
       this.text(t.time + " SEC", 383, 133, "#f2ebd3", 3);
       this.text("STAR TARGET", 383, 166, "#9db7c0", 1);
@@ -3895,8 +3869,6 @@ const TR = (() => {
         line += (line ? " " : "") + word;
       }
       if (line) this.text(line, 383, y, "#b9c8cc", 1);
-      this.text("GREEN TUNNEL / BLUE ROAD", 383, 292, "#9db7c0", 1);
-      this.text("YELLOW BOOST / ORANGE RAMP", 383, 305, "#9db7c0", 1);
       this.btn("LAUNCH", 383, 324, 230, 39, true, () => game.launch());
       this.text(
         "STEER: A/D OR ARROWS  FIRE: SPACE  SHOCK: X",

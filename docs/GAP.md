@@ -37,13 +37,15 @@ Ordered with the biggest gameplay difference first. "Original" claims are source
 | 31 | Score numbers float in the world where a kill, a boost or a bonus was won. | Score changes only in the HUD. | `src/game.js`, `src/render.js` | 4a3c676 |
 | 32 | The first time a new thing is met (a boost marker, an armoured vehicle, firing), play freezes with an explanatory banner and the clock stops. | No banners in play; one hint line on the map screen. | `src/game.js`, `src/render.js` | open |
 | 33 | Hands off, the craft falls from vertical back to the floor in about 0.3 s. | 0.59 s as measured in review. After playtest pass 1 lowered the coast damping, `tools/vehicles.mjs` gives 0.45 s in the Vector, 0.49 s in the Viper and 0.43 s in the Bulwark, each then swinging a little past the floor. | `src/core.js` (`TUNING.tunnel`) | open, awaiting playtest |
-| 34 | Camera high behind the craft, looking down the tube: the craft's centre sits about 0.84 down the play area and the far end of the tube about 0.3 down. The craft is about 0.2 of the screen wide before it is fitted with fins and 0.34 after. | Camera low and close; the craft 0.34 wide and drawn tall, swinging toward the middle of the screen on a wall. | `src/core.js`, `src/render.js`, `src/vehicle.js` | playtest-2 item 1 (deliberately 0.22 wide, owner's choice) |
+| 34 | Camera high behind the craft, looking down the tube: the craft's centre sits about 0.84 down the play area and the far end of the tube about 0.3 down. The craft is about 0.2 of the screen wide before it is fitted with fins and 0.34 after. | Camera low and close; the craft 0.34 wide and drawn tall, swinging toward the middle of the screen on a wall. | `src/core.js`, `src/render.js`, `src/vehicle.js` | 542f4bb (deliberately 0.22 wide, owner's choice) |
 
 "Ours" describes v0.3, before any of this work. A row is closed when the commit named in the last column changed the game to match; rows 27 and 28 were found later, from measurements added to REFERENCE.md.
 
 Rows 30 to 33 were added in the review pass; row 34 in playtest pass 2. Rows 32 and 33 are open: 33 waits on a playtest before any tunnel number is changed.
 
 Row 12 note: traffic speed is relative to the player's vehicle by design. Traffic drives at a share of the cruise speed of the vehicle being flown (`TUNING.traffic.speedShare`, `armoredSpeedShare`), not at a fixed speed, so every vehicle closes on it at the same rate relative to its own pace and meets it at the same places.
+
+Row 24 note: by the owner's choice (playtest pass 2) the map shows the road's layout only: one line, no section colours, markers or key. The level-count to the next challenge waits for challenge courses.
 
 Row 23 note: the service stop now shows a tally in which the clock drains while its credits count up. It pays credits; the finish score is still added at once.
 
