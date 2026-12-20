@@ -509,6 +509,34 @@
       o.lane =
         at < slideFrom ? from : lerp(from, to, TR.smooth((at - slideFrom) / L.slide));
     }
+    // An armoured truck on the move drops a mine behind it every so far,
+    // flashing its tail lights (o.dropping) for a moment before each.
+    dropMine(o, step) {
+      const M = T.traffic.mines;
+      o.driven = (o.driven || 0) + step;
+      o.dropped ??= 0;
+      if (o.dropped >= M.max || o.z >= o.until || o.z - this.p.z < M.minGap) {
+        o.dropping = false;
+        return;
+      }
+      const next = M.every * (o.dropped + 1),
+        speed = step / Math.max(1e-6, this.stepDt);
+      o.dropping = (next - o.driven) / Math.max(1, speed) < M.tell;
+      if (o.driven < next) return;
+      o.dropped++;
+      o.dropping = false;
+      const mine = {
+        kind: "mine",
+        z: o.z - M.back,
+        lane: o.lane,
+        onLine: o.onLine,
+        hp: 1,
+        env: o.env,
+      };
+      this.track.place(mine);
+      this.objects.push(mine);
+      this.emit("mine");
+    }
     // A flying attacker: once the craft is near it runs ahead over the road,
     // swaying, and fires along the road at where the craft is. It leaves at
     // the end of its stretch of road. Returns true when it is gone.
@@ -530,13 +558,18 @@
         (t.roadProfile(o.z).w - 16);
       o.y = t.roadSurface(o.z, o.x) - (R - RS);
       o.cool -= dt;
+      // Taking aim: the target line goes down where the craft is now.
+      if (o.cool <= F.tell && o.aimX === undefined && !p.tube)
+        o.aimX = p.sx;
       if (o.cool <= 0 && !p.tube && o.z - p.z > 250) {
         o.cool = F.fireEvery;
+        const at = o.aimX ?? p.sx;
+        delete o.aimX;
         this.objects.push({
           kind: "shot",
           z: o.z,
-          x: p.sx,
-          y: t.roadSurface(o.z, p.sx) - (R - RS),
+          x: at,
+          y: t.roadSurface(o.z, at) - (R - RS),
           env: "flat",
           drop: o.height, // it falls from the flyer to the road as it comes
           born: this.playClock,
@@ -569,7 +602,13 @@
       if (o.kind === "armored" && !force) return;
       o.dead = true;
       const points =
-        o.kind === "drone" ? 250 : o.kind === "flyer" ? T.flyer.score : 100;
+        o.kind === "drone"
+          ? 250
+          : o.kind === "flyer"
+            ? T.flyer.score
+            : o.kind === "mine"
+              ? T.traffic.mines.score
+              : 100;
       this.score += points;
       this.popup(points, o.z, o.x || 0, o.y || 0);
       if (o.kind === "drone" || o.kind === "flyer") this.kills++;
@@ -809,6 +848,7 @@
     // `analog` says it comes from a stick or the mouse, which move by
     // degrees and so steer directly; keys and the d-pad are eased.
     update(dt, control = 0, fire = false, analog = false) {
+      this.stepDt = dt;
       control = clamp(+control || 0, -1, 1);
       this.clock += dt;
       if (this.mode === "service") {
@@ -1134,7 +1174,7 @@
         const front = this.shockFront();
         for (const o of this.objects)
           if (!o.dead && o.z >= old - 30 && o.z < front) {
-            if (["drone", "block", "armored", "flyer"].includes(o.kind))
+            if (["drone", "block", "armored", "flyer", "mine"].includes(o.kind))
               this.destroy(o, true);
             else if (o.kind === "shot") o.dead = true;
           }
@@ -1149,6 +1189,7 @@
             o.z = Math.min(o.until, o.z + o.move * s.speed * dt);
             if (o.changes) this.laneChange(o);
             t.place(o);
+            if (o.mines) this.dropMine(o, o.move * s.speed * dt);
           }
         } else if (o.kind === "flyer") {
           if (this.flyer(o, dt)) continue;
@@ -1229,10 +1270,14 @@
           case "drone":
           case "block":
           case "armored":
+          case "mine":
             if (
               !o.used &&
               same &&
-              dist < (o.kind === "drone" ? T.radius.drone : T.radius.block) &&
+              dist <
+                (o.kind === "drone" || o.kind === "mine"
+                  ? T.radius.drone
+                  : T.radius.block) &&
               p.h < T.radius.obstacleClearHeight
             ) {
               o.used = true;
@@ -1261,7 +1306,7 @@
         for (const o of this.objects) {
           if (
             o.dead ||
-            !["drone", "block", "armored", "flyer"].includes(o.kind) ||
+            !["drone", "block", "armored", "flyer", "mine"].includes(o.kind) ||
             o.z < old - 10 ||
             o.z > b.z + 10
           )
@@ -1271,7 +1316,7 @@
             o.kind === "flyer"
               ? o.awake && Math.abs(b.x - o.x) < T.radius.bulletBlock
               : Math.hypot(b.x - o.x, b.y - o.y) <
-                (o.kind === "drone"
+                (o.kind === "drone" || o.kind === "mine"
                   ? T.radius.bulletDrone
                   : T.radius.bulletBlock)
           ) {

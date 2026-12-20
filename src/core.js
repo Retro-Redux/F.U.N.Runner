@@ -408,6 +408,19 @@ const TR = (() => {
         slide: 0.7,
         shift: 0.6,
       },
+      // Armoured trucks drop mines in their lane behind them as they drive:
+      // one each `every` u driven, at most `max`; for `tell` s before each,
+      // their tail lights flash.
+      mines: {
+        fromCourse: 3, // first campaign course with them (1-based)
+        fromSector: 2, // first endless sector with them (1-based)
+        every: 650, // u
+        max: 2,
+        tell: 0.5, // s
+        back: 70, // u behind the truck where the mine lands
+        minGap: 900, // u: no mine while the craft is closer than this behind
+        score: 50,
+      },
     },
     // Flying attackers: they hover over the road ahead, on flats only, and
     // fire slow shots along the road at where the craft was. A shot costs
@@ -424,6 +437,9 @@ const TR = (() => {
       speedShare: 0.88, // of the craft's cruise: it runs ahead a little slower
       firstShot: 0.5, // s after engaging
       fireEvery: 1.2, // s between shots
+      // For `tell` s before each shot the flyer marks the road with a target
+      // line where the craft was when it took aim; the shot lands there.
+      tell: 0.5,
       shotSpeedShare: 0.25, // a shot drifts forward; the craft runs onto it
       shotRadius: 26, // u; sideways distance at which a shot hits
       shotDamage: 12, // hull

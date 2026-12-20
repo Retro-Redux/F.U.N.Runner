@@ -409,6 +409,19 @@ const TR = (() => {
         slide: 0.7,
         shift: 0.6,
       },
+      // Armoured trucks drop mines in their lane behind them as they drive:
+      // one each `every` u driven, at most `max`; for `tell` s before each,
+      // their tail lights flash.
+      mines: {
+        fromCourse: 3, // first campaign course with them (1-based)
+        fromSector: 2, // first endless sector with them (1-based)
+        every: 650, // u
+        max: 2,
+        tell: 0.5, // s
+        back: 70, // u behind the truck where the mine lands
+        minGap: 900, // u: no mine while the craft is closer than this behind
+        score: 50,
+      },
     },
     // Flying attackers: they hover over the road ahead, on flats only, and
     // fire slow shots along the road at where the craft was. A shot costs
@@ -425,6 +438,9 @@ const TR = (() => {
       speedShare: 0.88, // of the craft's cruise: it runs ahead a little slower
       firstShot: 0.5, // s after engaging
       fireEvery: 1.2, // s between shots
+      // For `tell` s before each shot the flyer marks the road with a target
+      // line where the craft was when it took aim; the shot lands there.
+      tell: 0.5,
       shotSpeedShare: 0.25, // a shot drifts forward; the craft runs onto it
       shotRadius: 26, // u; sideways distance at which a shot hits
       shotDamage: 12, // hull
@@ -1376,8 +1392,8 @@ const TR = (() => {
             A(5200, 0, 8),
             D(6600, 0.1, 3),
             A(10200, 0, 8, -0.4),
+            O(11500, 0.4, "armored"),
             B(13700, 0),
-            O(15400, 0.4, "armored"),
             A(16800, 0, 8, 0.4),
             B(20000, 0.3),
             // Set piece: the ridge run, between two lines of drones over the
@@ -2157,7 +2173,12 @@ const TR = (() => {
             onLine: line,
             // Armoured vehicles drive; plain blocks are debris and stay put.
             ...(kind === "armored"
-              ? { move: TUNING.traffic.armoredSpeedShare }
+              ? {
+                  move: TUNING.traffic.armoredSpeedShare,
+                  mines: endless
+                    ? index + 1 >= TUNING.traffic.mines.fromSector
+                    : index + 1 >= TUNING.traffic.mines.fromCourse,
+                }
               : {}),
           },
           line ? track.naturalAngle(z) : undefined,
@@ -2972,6 +2993,34 @@ const TR = (() => {
       o.lane =
         at < slideFrom ? from : lerp(from, to, TR.smooth((at - slideFrom) / L.slide));
     }
+    // An armoured truck on the move drops a mine behind it every so far,
+    // flashing its tail lights (o.dropping) for a moment before each.
+    dropMine(o, step) {
+      const M = T.traffic.mines;
+      o.driven = (o.driven || 0) + step;
+      o.dropped ??= 0;
+      if (o.dropped >= M.max || o.z >= o.until || o.z - this.p.z < M.minGap) {
+        o.dropping = false;
+        return;
+      }
+      const next = M.every * (o.dropped + 1),
+        speed = step / Math.max(1e-6, this.stepDt);
+      o.dropping = (next - o.driven) / Math.max(1, speed) < M.tell;
+      if (o.driven < next) return;
+      o.dropped++;
+      o.dropping = false;
+      const mine = {
+        kind: "mine",
+        z: o.z - M.back,
+        lane: o.lane,
+        onLine: o.onLine,
+        hp: 1,
+        env: o.env,
+      };
+      this.track.place(mine);
+      this.objects.push(mine);
+      this.emit("mine");
+    }
     // A flying attacker: once the craft is near it runs ahead over the road,
     // swaying, and fires along the road at where the craft is. It leaves at
     // the end of its stretch of road. Returns true when it is gone.
@@ -2993,13 +3042,18 @@ const TR = (() => {
         (t.roadProfile(o.z).w - 16);
       o.y = t.roadSurface(o.z, o.x) - (R - RS);
       o.cool -= dt;
+      // Taking aim: the target line goes down where the craft is now.
+      if (o.cool <= F.tell && o.aimX === undefined && !p.tube)
+        o.aimX = p.sx;
       if (o.cool <= 0 && !p.tube && o.z - p.z > 250) {
         o.cool = F.fireEvery;
+        const at = o.aimX ?? p.sx;
+        delete o.aimX;
         this.objects.push({
           kind: "shot",
           z: o.z,
-          x: p.sx,
-          y: t.roadSurface(o.z, p.sx) - (R - RS),
+          x: at,
+          y: t.roadSurface(o.z, at) - (R - RS),
           env: "flat",
           drop: o.height, // it falls from the flyer to the road as it comes
           born: this.playClock,
@@ -3032,7 +3086,13 @@ const TR = (() => {
       if (o.kind === "armored" && !force) return;
       o.dead = true;
       const points =
-        o.kind === "drone" ? 250 : o.kind === "flyer" ? T.flyer.score : 100;
+        o.kind === "drone"
+          ? 250
+          : o.kind === "flyer"
+            ? T.flyer.score
+            : o.kind === "mine"
+              ? T.traffic.mines.score
+              : 100;
       this.score += points;
       this.popup(points, o.z, o.x || 0, o.y || 0);
       if (o.kind === "drone" || o.kind === "flyer") this.kills++;
@@ -3272,6 +3332,7 @@ const TR = (() => {
     // `analog` says it comes from a stick or the mouse, which move by
     // degrees and so steer directly; keys and the d-pad are eased.
     update(dt, control = 0, fire = false, analog = false) {
+      this.stepDt = dt;
       control = clamp(+control || 0, -1, 1);
       this.clock += dt;
       if (this.mode === "service") {
@@ -3597,7 +3658,7 @@ const TR = (() => {
         const front = this.shockFront();
         for (const o of this.objects)
           if (!o.dead && o.z >= old - 30 && o.z < front) {
-            if (["drone", "block", "armored", "flyer"].includes(o.kind))
+            if (["drone", "block", "armored", "flyer", "mine"].includes(o.kind))
               this.destroy(o, true);
             else if (o.kind === "shot") o.dead = true;
           }
@@ -3612,6 +3673,7 @@ const TR = (() => {
             o.z = Math.min(o.until, o.z + o.move * s.speed * dt);
             if (o.changes) this.laneChange(o);
             t.place(o);
+            if (o.mines) this.dropMine(o, o.move * s.speed * dt);
           }
         } else if (o.kind === "flyer") {
           if (this.flyer(o, dt)) continue;
@@ -3692,10 +3754,14 @@ const TR = (() => {
           case "drone":
           case "block":
           case "armored":
+          case "mine":
             if (
               !o.used &&
               same &&
-              dist < (o.kind === "drone" ? T.radius.drone : T.radius.block) &&
+              dist <
+                (o.kind === "drone" || o.kind === "mine"
+                  ? T.radius.drone
+                  : T.radius.block) &&
               p.h < T.radius.obstacleClearHeight
             ) {
               o.used = true;
@@ -3724,7 +3790,7 @@ const TR = (() => {
         for (const o of this.objects) {
           if (
             o.dead ||
-            !["drone", "block", "armored", "flyer"].includes(o.kind) ||
+            !["drone", "block", "armored", "flyer", "mine"].includes(o.kind) ||
             o.z < old - 10 ||
             o.z > b.z + 10
           )
@@ -3734,7 +3800,7 @@ const TR = (() => {
             o.kind === "flyer"
               ? o.awake && Math.abs(b.x - o.x) < T.radius.bulletBlock
               : Math.hypot(b.x - o.x, b.y - o.y) <
-                (o.kind === "drone"
+                (o.kind === "drone" || o.kind === "mine"
                   ? T.radius.bulletDrone
                   : T.radius.bulletBlock)
           ) {
@@ -5752,6 +5818,21 @@ const TR = (() => {
           this.enemy(o, game);
           break;
         case "flyer": {
+          // Taking aim: a target line on the road where the shot will land.
+          if (o.aimX !== undefined) {
+            const L = TR.TUNING.look,
+              from = Math.max(p.z + 120, z - 1400);
+            for (let zz = from; zz < z; zz += 90)
+              this.face(
+                [
+                  [zz, o.aimX - 4, R - 1],
+                  [zz, o.aimX + 4, R - 1],
+                  [zz + 50, o.aimX + 4, R - 1],
+                  [zz + 50, o.aimX - 4, R - 1],
+                ],
+                L.enemyFire,
+              );
+          }
           // Our interceptor, flying high; a shadow on the road shows where.
           this.poly(
             [x - 22 * k, y, x, y - 6 * k, x + 22 * k, y, x, y + 6 * k],

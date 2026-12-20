@@ -21,7 +21,7 @@ const FORK_SIDE = 0.5; // share of the road's half-width it aims for there
 const RS_BOT = 84; // the radius the craft rides at in a tunnel (TR.RS)
 const GATE_AIM = 0.6; // share of the room a gate leaves the craft that it aims within
 const HOLD_REACH = 0.95; // rad from the natural line that steering can hold
-const HAZARDS = ["block", "armored", "drone", "gate"];
+const HAZARDS = ["block", "armored", "drone", "gate", "mine"];
 const ROAD_ROOM = 75; // u kept from the centre of a road obstacle
 const SHOT_ROOM = 45; // u kept from the line of a flyer's shot
 // How hard the pilot steers. In a tunnel: `angle` per rad it is from where
@@ -137,7 +137,11 @@ const pilot = (game, see, gain = 1) => {
   let targetX = star && star.env === "flat" ? star.x : null;
   const half = game.track.roadProfile(p.z).w - 16;
   // The nearest thing in the way: traffic, a gate, or a flyer's shot.
-  let hazard = game.objects
+  // A flyer taking aim has marked where its shot will land: that is a shot.
+  const aimed = game.objects
+    .filter((o) => o.kind === "flyer" && o.aimX !== undefined && !o.dead)
+    .map((o) => ({ kind: "shot", z: o.z, x: o.aimX, env: "flat" }));
+  let hazard = [...game.objects, ...aimed]
     .filter(
       (o) =>
         (HAZARDS.includes(o.kind) || o.kind === "shot") &&

@@ -400,6 +400,88 @@ const straightTube = (ship = 0, up = {}) => {
     `a drone signals ${L.tell} s before it changes lane, then changes it`,
   );
 }
+// A moving armoured truck flashes its tail lights, then drops a mine in its
+// lane behind it; at most `max`, and none while the craft is close behind.
+{
+  const M = TR.TUNING.traffic.mines;
+  const g = clearCourse(2);
+  const road = g.track.segs.find((s) => s.type === "flat" && s.l > 3000);
+  const z = road.z0 + 100;
+  const truck = {
+    kind: "armored",
+    z: z + 1500,
+    lane: 0.4,
+    hp: 99,
+    len: 75,
+    move: 0.6,
+    wake: 3000,
+    until: road.z1 - 50,
+    mines: true,
+  };
+  g.track.place(truck);
+  g.objects = [truck];
+  Object.assign(g.p, { z, tube: false, x: -100 });
+  let flashed = false;
+  for (let i = 0; i < 120 * 6; i++) {
+    g.time = 99;
+    g.update(TR.STEP);
+    Object.assign(g.p, { z, x: -100 }); // held well back
+    if (truck.dropping) flashed = true;
+  }
+  const mines = g.objects.filter((o) => o.kind === "mine");
+  check(
+    flashed &&
+      mines.length === M.max &&
+      mines.every((m) => m.lane === truck.lane),
+    `a truck flashes, then drops ${M.max} mines in its lane`,
+  );
+  const near = clearCourse(2);
+  const t2 = { ...truck, z: z + 1500, dropped: 0, driven: 0 };
+  near.track.place(t2);
+  near.objects = [t2];
+  Object.assign(near.p, { z: t2.z - M.minGap + 200, tube: false });
+  for (let i = 0; i < 120 * 2; i++) {
+    near.time = 99;
+    near.update(TR.STEP);
+    near.p.z = t2.z - M.minGap + 200;
+  }
+  check(
+    !near.objects.some((o) => o.kind === "mine"),
+    "no mine is dropped while the craft is close behind",
+  );
+}
+// A flyer marks a target line where the craft is, then its shot lands on it.
+{
+  const F = TR.TUNING.flyer;
+  const g = clearCourse(2);
+  const road = g.track.segs.find((s) => s.type === "flat" && s.l > 3000);
+  const z = road.z0 + 100;
+  const flyer = {
+    kind: "flyer",
+    z: z + 600,
+    lane: 0,
+    hp: F.hp,
+    height: F.height,
+    until: road.z1,
+    cool: 1,
+    env: "flat",
+  };
+  g.objects = [flyer];
+  Object.assign(g.p, { z, tube: false, x: 40 });
+  let aimed = null,
+    shot = null;
+  for (let i = 0; i < 120 * 1.2 && !shot; i++) {
+    g.time = 99;
+    g.update(TR.STEP);
+    if (aimed === null && flyer.aimX !== undefined) aimed = flyer.aimX;
+    if (aimed !== null) g.p.x = -40; // step off the line after it appears
+    shot = g.objects.find((o) => o.kind === "shot");
+  }
+  check(
+    aimed !== null && shot && Math.abs(shot.x - aimed) < 1e-6,
+    "a flyer's shot lands on the target line it marked",
+  );
+}
 // ---- Set pieces (playtest pass 2) ----
 // Every course has a set piece, called out once at the top of the screen a
 // little before it begins.

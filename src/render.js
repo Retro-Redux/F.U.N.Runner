@@ -1290,6 +1290,21 @@
           this.enemy(o, game);
           break;
         case "flyer": {
+          // Taking aim: a target line on the road where the shot will land.
+          if (o.aimX !== undefined) {
+            const L = TR.TUNING.look,
+              from = Math.max(p.z + 120, z - 1400);
+            for (let zz = from; zz < z; zz += 90)
+              this.face(
+                [
+                  [zz, o.aimX - 4, R - 1],
+                  [zz, o.aimX + 4, R - 1],
+                  [zz + 50, o.aimX + 4, R - 1],
+                  [zz + 50, o.aimX - 4, R - 1],
+                ],
+                L.enemyFire,
+              );
+          }
           // Our interceptor, flying high; a shadow on the road shows where.
           this.poly(
             [x - 22 * k, y, x, y - 6 * k, x + 22 * k, y, x, y + 6 * k],

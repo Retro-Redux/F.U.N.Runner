@@ -615,8 +615,8 @@
             A(5200, 0, 8),
             D(6600, 0.1, 3),
             A(10200, 0, 8, -0.4),
+            O(11500, 0.4, "armored"),
             B(13700, 0),
-            O(15400, 0.4, "armored"),
             A(16800, 0, 8, 0.4),
             B(20000, 0.3),
             // Set piece: the ridge run, between two lines of drones over the
@@ -1396,7 +1396,12 @@
             onLine: line,
             // Armoured vehicles drive; plain blocks are debris and stay put.
             ...(kind === "armored"
-              ? { move: TUNING.traffic.armoredSpeedShare }
+              ? {
+                  move: TUNING.traffic.armoredSpeedShare,
+                  mines: endless
+                    ? index + 1 >= TUNING.traffic.mines.fromSector
+                    : index + 1 >= TUNING.traffic.mines.fromCourse,
+                }
               : {}),
           },
           line ? track.naturalAngle(z) : undefined,
