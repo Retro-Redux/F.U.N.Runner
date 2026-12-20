@@ -566,6 +566,22 @@
     }
     // Every face of the craft with its projected corners, turned to the
     // surface it rides. Needs setCamera first.
+    // One point given in the craft's own terms, on screen: the same
+    // placement as craftFaces, for labelling its parts.
+    craftPoint(game, [X0, Y, Z0]) {
+      const p = game.p,
+        bank = lerp(p.bank, 0, this.service),
+        surface = this.service ? 0 : p.tube ? p.a - PI / 2 : p.roll,
+        a = surface + bank,
+        c = Math.cos(a),
+        s = Math.sin(a),
+        yaw = lerp(p.yaw, 0, this.service),
+        X = X0 * Math.cos(yaw) + Z0 * Math.sin(yaw),
+        Z = Z0 * Math.cos(yaw) - X0 * Math.sin(yaw),
+        x = lerp(p.sx, 0, this.service),
+        y = lerp(p.sy, RS, this.service);
+      return this.project(p.z + Z, x + X * c - Y * s, y + X * s + Y * c);
+    }
     craftFaces(game) {
       const p = game.p,
         bank = lerp(p.bank, 0, this.service),
@@ -707,14 +723,27 @@
           1,
           "right",
         );
+        // Level pips in the part's own colour.
         for (let j = 0; j < 3; j++)
           this.rect(
             x + 223 + j * 10,
             y + 18,
             7,
             5,
-            j < lv ? "#e7bc62" : "#526674",
+            j < lv ? TR.TUNING.look.upgrade[u.key] : "#526674",
           );
+      });
+      // Each fitted part labelled on the craft: its name and level in its
+      // colour, with a line to where it sits.
+      UPGRADES.filter((u) => game.up[u.key] > 0).forEach((u, i) => {
+        const lv = game.up[u.key],
+          at = this.craftPoint(game, TR.partPoint(game.ship, u.key, lv));
+        if (!at) return;
+        const colour = TR.TUNING.look.upgrade[u.key],
+          ly = 120 + i * 24;
+        this.line(92, ly + 4, at[0], at[1], colour, 1);
+        this.rect(at[0] - 2, at[1] - 2, 4, 4, colour);
+        this.text(u.name + " " + lv, 12, ly, colour, 1);
       });
       this.btn(
         !game.endless && game.index === TR.courses.length - 1

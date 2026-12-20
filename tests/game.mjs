@@ -587,6 +587,52 @@ const straightTube = (ship = 0, up = {}) => {
     "no surface uses an object's colour",
   );
 }
+// Upgrades: each kind's part is drawn in a colour of its own and grows with
+// its level.
+{
+  const A = TR.TUNING.look.upgrade,
+    keys = TR.UPGRADES.map((u) => u.key);
+  check(
+    keys.every((k) => /^#[0-9a-f]{6}$/.test(A[k])) &&
+      new Set(keys.map((k) => A[k])).size === keys.length,
+    "every upgrade has an accent colour of its own",
+  );
+  const ship = TR.SHIPS[0];
+  const tones = (hex) =>
+    [1, 1.2, 0.65].map(
+      (m) =>
+        "#" +
+        [1, 3, 5]
+          .map((i) =>
+            Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * m))
+              .toString(16)
+              .padStart(2, "0"),
+          )
+          .join(""),
+    );
+  // The part's own faces (its accent colours): how many, and the size of
+  // the box round them.
+  const part = (key, lv) => {
+    const up = TR.freshUp();
+    up[key] = lv;
+    const mine = tones(A[key]),
+      pts = TR.mesh(ship, up, null)
+        .filter((f) => mine.includes(f.color))
+        .flatMap((f) => f.p);
+    if (!pts.length) return 0;
+    const span = (i) =>
+      Math.max(...pts.map((p) => p[i])) - Math.min(...pts.map((p) => p[i]));
+    return span(0) * span(1) * span(2) * pts.length;
+  };
+  for (const key of keys) {
+    check(part(key, 0) === 0 && part(key, 1) > 0, `${key}: level 1 adds a part`);
+    check(part(key, 3) > part(key, 1), `${key}: the part grows with its level`);
+    check(
+      TR.partPoint(ship, key, 1).every(Number.isFinite),
+      `${key}: its label has a point on the craft`,
+    );
+  }
+}
 // ---- Set pieces (playtest pass 2) ----
 // Every course has a set piece, called out once at the top of the screen a
 // little before it begins.

@@ -324,6 +324,14 @@ const TR = (() => {
         boostAlt: "#fff6c8",
         hazard: "#ff9a3c", // gates and debris
       },
+      // Each upgrade's part on the craft has an accent colour of its own.
+      upgrade: {
+        engine: "#dfe7ee",
+        steering: "#4a7dff",
+        armor: "#7fe3b5",
+        laser: "#d36bff",
+        boost: "#f0b429",
+      },
       // The main colour of each enemy's body.
       enemy: {
         drone: "#ffb347",

@@ -5,6 +5,16 @@
     t = clamp(t, 0, 1);
     return t * t * (3 - 2 * t);
   };
+  // Where each upgrade's part sits on a craft of half-width w, at level lv:
+  // the fastening shown on the craft, and the point its label points to.
+  const mounts = (key, lv, w) =>
+    ({
+      engine: [12, -8 - lv, -24],
+      steering: [w - 4, -10 - lv, -12],
+      armor: [10, -11 - lv, 3],
+      laser: [w - 5, -7, 4],
+      boost: [0, -14 - lv, -21],
+    })[key];
   // `thrust` is speed as a share of cruise; it sets the length of the flames.
   function mesh(ship, up, anim, clock = 0, boost = false, thrust = 0) {
     const X = TR.TUNING.speedFeel.exhaust,
@@ -161,103 +171,57 @@
       [w * 0.32, -H * 0.6, 30],
       [-w * 0.32, -H * 0.6, 30],
     );
+    // An upgrade's part: one per kind, in its own accent colour
+    // (TUNING.look.upgrade), larger at each level.
+    const accent = (key, m) => {
+      const hex = TR.TUNING.look.upgrade[key];
+      return (
+        "#" +
+        [1, 3, 5]
+          .map((i) =>
+            Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * m))
+              .toString(16)
+              .padStart(2, "0"),
+          )
+          .join("")
+      );
+    };
     function part(key, lv) {
       if (lv <= 0) return;
+      const [c, top, side] = [accent(key, 1), accent(key, 1.2), accent(key, 0.65)];
       switch (key) {
         case "engine":
+          // Twin rear thrusters, bigger and longer each level.
           for (const d of [-1, 1]) {
-            box(
-              d * 12,
-              -2,
-              -24,
-              4 + lv,
-              5 + lv,
-              10 + lv * 2,
-              "#b4513e",
-              "#e5c17a",
-              "#6c7479",
-            );
-            box(
-              d * 12,
-              -2,
-              -36 - lv * 2,
-              3 + lv,
-              3 + lv,
-              2,
-              "#203444",
-              "#7ba3ae",
-              "#385260",
-            );
+            box(d * 12, -2, -24, 4 + lv, 5 + lv, 10 + lv * 2, c, top, side);
+            box(d * 12, -2, -36 - lv * 2, 3 + lv, 3 + lv, 2, "#203444", "#7ba3ae", "#385260");
           }
           break;
         case "steering":
-          for (const d of [-1, 1]) {
-            box(
-              d * (w - 4),
-              -7,
-              -12,
-              4,
-              2 + lv,
-              6 + lv * 2,
-              "#396b82",
-              "#89d5d9",
-              "#476173",
-            );
-          }
+          // Steering vanes on the flanks, taller each level.
+          for (const d of [-1, 1])
+            box(d * (w - 2), -9 - lv * 2, -12, 2, 3 + lv * 2, 6 + lv * 2, c, top, side);
           break;
         case "armor":
-          for (const d of [-1, 1]) {
-            box(
-              d * 10,
-              -8,
-              3,
-              4 + lv,
-              2 + lv,
-              14,
-              "#739f99",
-              "#c2ddc4",
-              "#4a696e",
-            );
-          }
+          // Plates along the hull, thicker each level.
+          for (const d of [-1, 1])
+            box(d * 10, -8, 3, 4 + lv, 2 + lv, 14 + lv * 2, c, top, side);
           break;
         case "laser":
-          for (const d of [-1, 1]) {
-            box(
-              d * (w - 5),
-              -3,
-              4,
-              3 + lv * 0.5,
-              3,
-              14 + lv * 4,
-              "#ad6947",
-              "#f4c875",
-              "#694b46",
-            );
-            box(
-              d * (w - 5),
-              -3,
-              20 + lv * 4,
-              2,
-              2,
-              3,
-              "#273a51",
-              "#d5e8dd",
-              "#486273",
-            );
+          // Gun barrels, longer each level; a second pair at level 3.
+          for (const d of lv >= 3 ? [-1, -0.7, 0.7, 1] : [-1, 1]) {
+            box(d * (w - 5), -3, 4, 2.5, 2.5, 14 + lv * 4, c, top, side);
+            box(d * (w - 5), -3, 20 + lv * 4, 2, 2, 3, "#273a51", "#f6e6ff", "#486273");
           }
           break;
         case "boost":
-          box(0, -9, -21, 5 + lv, 4 + lv, 9, "#7f67a0", "#c4aee0", "#4b526b");
+          // A booster tank on the back, with a ring for each level.
+          box(0, -9, -21, 5 + lv, 4 + lv, 9, c, top, side);
+          for (let i = 0; i < lv; i++)
+            box(0, -9, -14 - i * 5, 6 + lv, 5 + lv, 0.8, "#2a2230", top, "#2a2230");
           break;
       }
-      const mounts = {
-        engine: [12, -8 - lv, -24],
-        steering: [w - 4, -10 - lv, -12],
-        armor: [10, -11 - lv, 3],
-        laser: [w - 5, -7, 4],
-        boost: [0, -14 - lv, -21],
-      };
-      const [X, Y, Z] = mounts[key];
+      const [X, Y, Z] = mounts(key, lv, w);
       for (const d of X === 0 ? [1] : [-1, 1]) {
         box(d * X, Y, Z, 1.6, 1.1, 1.6, "#c2c8c5", "#e4e3cb", "#677783");
       }
@@ -429,5 +393,12 @@
     }
     return faces;
   }
-  Object.assign(TR, { mesh, smooth, enemyMesh });
+  // An upgrade part's label point on a ship (before the craft's height
+  // scale, which mesh() applies to all its points).
+  const partPoint = (ship, key, lv) => {
+    const w = ship.shape === 2 ? 30 : ship.shape === 1 ? 19 : 25,
+      [x, y, z] = mounts(key, lv, w);
+    return [x, y * TR.TUNING.craft.height, z];
+  };
+  Object.assign(TR, { mesh, smooth, enemyMesh, partPoint });
 })();
