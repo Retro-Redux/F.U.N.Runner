@@ -556,6 +556,7 @@
       if (line) return line;
       const q = TUNING.tunnel,
         coast = TUNING.weight.VECTOR.tunnelCoast,
+        climb = TUNING.weight.VECTOR.climbSpin,
         dt = NATURAL_STEP / TUNING.track.naturalSpeed;
       line = [0];
       let theta = 0,
@@ -566,6 +567,7 @@
             q.floorPull * Math.sin(theta) -
             spin * coast) *
           dt;
+        if (spin * theta >= 0) spin = clamp(spin, -climb, climb);
         theta += spin * dt;
         line.push(theta);
       }

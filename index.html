@@ -257,11 +257,21 @@ const TR = (() => {
     //   roadCoast, tunnelCoast: damping with no steering input (1/s). Lower
     //     carries the craft further after the steering is let go, and in a
     //     tunnel lets it swing a little past the floor before it settles.
-    // The natural line is flown with the Vector's tunnelCoast.
+    //   climbSpin: the fastest a craft turns AWAY from the tube floor (rad/s),
+    //     by steering, a bend or both. Climbing is slow and heavy; falling
+    //     back toward the floor is not capped, so it stays quick. Boosted
+    //     with full steer, the reference craft goes up a wall, over the
+    //     ceiling and down to the far wall in about 4 s.
+    // The natural line is flown with the Vector's tunnelCoast and climbSpin.
     weight: {
-      VECTOR: { ramp: 0.12, roadCoast: 4.5, tunnelCoast: 5 },
-      VIPER: { ramp: 0.09, roadCoast: 5.5, tunnelCoast: 6 },
-      BULWARK: { ramp: 0.16, roadCoast: 3.8, tunnelCoast: 4.3 },
+      VECTOR: { ramp: 0.12, roadCoast: 4.5, tunnelCoast: 5, climbSpin: 1.3 },
+      VIPER: { ramp: 0.09, roadCoast: 5.5, tunnelCoast: 6, climbSpin: 1.7 },
+      BULWARK: {
+        ramp: 0.16,
+        roadCoast: 3.8,
+        tunnelCoast: 4.3,
+        climbSpin: 1.0,
+      },
     },
     // How the craft's body shows the steering. Drawn only: nothing that
     // decides a run reads it. Angles in rad.
@@ -1245,6 +1255,7 @@ const TR = (() => {
       if (line) return line;
       const q = TUNING.tunnel,
         coast = TUNING.weight.VECTOR.tunnelCoast,
+        climb = TUNING.weight.VECTOR.climbSpin,
         dt = NATURAL_STEP / TUNING.track.naturalSpeed;
       line = [0];
       let theta = 0,
@@ -1255,6 +1266,7 @@ const TR = (() => {
             q.floorPull * Math.sin(theta) -
             spin * coast) *
           dt;
+        if (spin * theta >= 0) spin = clamp(spin, -climb, climb);
         theta += spin * dt;
         line.push(theta);
       }
@@ -2637,6 +2649,9 @@ const TR = (() => {
           q.floorPull * Math.sin(p.a - PI / 2) -
           p.w * lerp(weight.tunnelCoast, q.dampSteer, Math.abs(turn));
         p.w = clamp(p.w + a * dt, -q.maxSpin, q.maxSpin);
+        // Weight: turning away from the floor is capped; falling back is not.
+        if (p.w * angle(p.a, PI / 2) >= 0)
+          p.w = clamp(p.w, -weight.climbSpin, weight.climbSpin);
         // No clamp: the angle wraps, so the craft can cross the ceiling.
         p.a = PI / 2 + angle(p.a + p.w * dt, PI / 2);
         p.sx = RS * Math.cos(p.a);
@@ -5070,6 +5085,7 @@ const TR = (() => {
       [`weight.${name}.ramp`, "steering ramp, s", 0, 0.4, 0.01],
       [`weight.${name}.roadCoast`, "road coast damping", 0, 12, 0.1],
       [`weight.${name}.tunnelCoast`, "tunnel coast damping", 0, 12, 0.1],
+      [`weight.${name}.climbSpin`, "tunnel climb speed cap, rad/s", 0.3, 6, 0.05],
     ],
   });
   const GROUPS = [

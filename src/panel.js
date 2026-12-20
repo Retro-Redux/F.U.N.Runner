@@ -9,6 +9,7 @@
       [`weight.${name}.ramp`, "steering ramp, s", 0, 0.4, 0.01],
       [`weight.${name}.roadCoast`, "road coast damping", 0, 12, 0.1],
       [`weight.${name}.tunnelCoast`, "tunnel coast damping", 0, 12, 0.1],
+      [`weight.${name}.climbSpin`, "tunnel climb speed cap, rad/s", 0.3, 6, 0.05],
     ],
   });
   const GROUPS = [

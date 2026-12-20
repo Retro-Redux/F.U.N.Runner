@@ -256,11 +256,21 @@ const TR = (() => {
     //   roadCoast, tunnelCoast: damping with no steering input (1/s). Lower
     //     carries the craft further after the steering is let go, and in a
     //     tunnel lets it swing a little past the floor before it settles.
-    // The natural line is flown with the Vector's tunnelCoast.
+    //   climbSpin: the fastest a craft turns AWAY from the tube floor (rad/s),
+    //     by steering, a bend or both. Climbing is slow and heavy; falling
+    //     back toward the floor is not capped, so it stays quick. Boosted
+    //     with full steer, the reference craft goes up a wall, over the
+    //     ceiling and down to the far wall in about 4 s.
+    // The natural line is flown with the Vector's tunnelCoast and climbSpin.
     weight: {
-      VECTOR: { ramp: 0.12, roadCoast: 4.5, tunnelCoast: 5 },
-      VIPER: { ramp: 0.09, roadCoast: 5.5, tunnelCoast: 6 },
-      BULWARK: { ramp: 0.16, roadCoast: 3.8, tunnelCoast: 4.3 },
+      VECTOR: { ramp: 0.12, roadCoast: 4.5, tunnelCoast: 5, climbSpin: 1.3 },
+      VIPER: { ramp: 0.09, roadCoast: 5.5, tunnelCoast: 6, climbSpin: 1.7 },
+      BULWARK: {
+        ramp: 0.16,
+        roadCoast: 3.8,
+        tunnelCoast: 4.3,
+        climbSpin: 1.0,
+      },
     },
     // How the craft's body shows the steering. Drawn only: nothing that
     // decides a run reads it. Angles in rad.

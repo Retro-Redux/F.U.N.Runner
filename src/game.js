@@ -921,6 +921,9 @@
           q.floorPull * Math.sin(p.a - PI / 2) -
           p.w * lerp(weight.tunnelCoast, q.dampSteer, Math.abs(turn));
         p.w = clamp(p.w + a * dt, -q.maxSpin, q.maxSpin);
+        // Weight: turning away from the floor is capped; falling back is not.
+        if (p.w * angle(p.a, PI / 2) >= 0)
+          p.w = clamp(p.w, -weight.climbSpin, weight.climbSpin);
         // No clamp: the angle wraps, so the craft can cross the ceiling.
         p.a = PI / 2 + angle(p.a + p.w * dt, PI / 2);
         p.sx = RS * Math.cos(p.a);

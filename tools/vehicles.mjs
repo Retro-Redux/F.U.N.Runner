@@ -79,6 +79,26 @@ const measure = (ship) => {
     peak = Math.max(peak, Math.abs(g.angle()));
   }
   out.peak = peak / DEG;
+  // Boosted on a straight with full steer: up one wall, over the ceiling
+  // and down to the far wall (270 degrees), and the fastest spin on the way.
+  // In the reference this takes about 4 s.
+  g = inTunnel(ship, 0);
+  let turned = 0,
+    spin = 0;
+  g.p.v = g.stat.speed * T.boost.multiplier;
+  out.over = timeTo(
+    g,
+    -1,
+    (x) => {
+      x.p.boost = 4;
+      x.p.v = x.stat.speed * T.boost.multiplier;
+      turned += x.p.w * TR.STEP;
+      spin = Math.max(spin, Math.abs(x.p.w));
+      return turned >= 270 * DEG;
+    },
+    10,
+  );
+  out.spin = spin;
   // Released at vertical on a straight: time to within 10 degrees of the floor.
   g = inTunnel(ship, 0);
   g.p.a = Math.PI;
@@ -141,6 +161,12 @@ const table = [
     (r) => fmt(r.peak, 0),
     null,
   ],
+  [
+    "boosted, floor over the ceiling to far wall (s)",
+    (r) => fmt(r.over),
+    "over",
+  ],
+  ["fastest spin on the way (rad/s)", (r) => fmt(r.spin, 1), null],
   ["fall-back, vertical to floor, hands off (s)", (r) => fmt(r.fall), "fall"],
   [
     "vertical to floor, steering down (s)",

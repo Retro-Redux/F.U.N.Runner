@@ -412,12 +412,13 @@ for (const [ship, up, label] of [
     top < 150 * DEG,
     `${label}: unboosted craft stalls short of the ceiling`,
   );
-  // ... and a boosted one goes over the top and down the other side.
+  // ... and a boosted one goes over the top and down the other side. The
+  // climb is capped (weight.climbSpin), so a full turn takes a few seconds.
   g = straightTube(ship, up);
   for (let i = 0; i < 120 * 1.5; i++) g.hold(0, true);
   let turned = 0,
     last = around(g);
-  for (let i = 0; i < 120 * 3 && Math.abs(turned) < 2 * Math.PI; i++) {
+  for (let i = 0; i < 120 * 6 && Math.abs(turned) < 2 * Math.PI; i++) {
     g.hold(1, true);
     turned += TR.angle(around(g), last);
     last = around(g);
@@ -2220,6 +2221,36 @@ for (let i = 0; i < TR.courses.length + 3; i++) {
       vector.tunnelCoast < viper.tunnelCoast,
     "heavier craft carry further after the steering is let go",
   );
+  check(
+    bulwark.climbSpin < vector.climbSpin && vector.climbSpin < viper.climbSpin,
+    "heavier craft climb the tube wall more slowly",
+  );
+  // Climbing away from the floor never turns faster than the vehicle's cap,
+  // even boosted at full steer; falling back toward the floor is not capped.
+  TR.SHIPS.forEach((ship, index) => {
+    const cap = WEIGHT[ship.name].climbSpin;
+    let g = straightTube(index),
+      climb = 0;
+    for (let i = 0; i < 120 * 2; i++) {
+      g.hold(-1, true);
+      if (g.p.w * around(g) > 0) climb = Math.max(climb, Math.abs(g.p.w));
+    }
+    check(
+      climb <= cap + 1e-9 && climb > 0.9 * cap,
+      `${ship.name}: climbs at up to its cap of ${cap} rad/s (${climb.toFixed(2)})`,
+    );
+    g = straightTube(index);
+    g.p.a = Math.PI;
+    let fall = 0;
+    for (let i = 0; i < 120; i++) {
+      g.hold(0);
+      fall = Math.max(fall, Math.abs(g.p.w));
+    }
+    check(
+      fall > cap,
+      `${ship.name}: falls back faster than it can climb (${fall.toFixed(2)} rad/s)`,
+    );
+  });
   // A game held at one spot of a straight road at cruise.
   const onRoad = (ship) => {
     const g = clearCourse(0, ship);
