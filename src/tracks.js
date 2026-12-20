@@ -704,6 +704,23 @@
         }),
       );
     track.gateWindow = gateWindow;
+    // The opening of a gate whose barrier is on the natural line at z: to
+    // one side of it, toward the floor where the line runs high, with the
+    // narrowest vehicle's way through still clear of the line. Undefined if
+    // no side leaves every vehicle room.
+    const lineGateAt = (z) => {
+      const natural = track.naturalAngle(z),
+        away = gateWay(Math.min(...craft.map((c) => c.half))) + K.gateOffLine,
+        first =
+          Math.abs(natural) > 0.5
+            ? -Math.sign(natural)
+            : hazards % 4 < 2
+              ? 1
+              : -1;
+      return [first, -first]
+        .map((side) => natural + side * away)
+        .find((centre) => gateWindow(z, centre) >= K.gateMinWindow);
+    };
     for (const [kind, z, lane, n = 1] of def.events) {
       if (kind === "stars") continue;
       // None where an exit funnel leaves no room, and none counted toward
@@ -763,18 +780,7 @@
         let theta,
           line = wantsLine(z);
         if (line) {
-          const natural = track.naturalAngle(z),
-            away =
-              gateWay(Math.min(...craft.map((c) => c.half))) + K.gateOffLine,
-            first =
-              Math.abs(natural) > 0.5
-                ? -Math.sign(natural)
-                : hazards % 4 < 2
-                  ? 1
-                  : -1;
-          theta = [first, -first]
-            .map((side) => natural + side * away)
-            .find((centre) => gateWindow(z, centre) >= K.gateMinWindow);
+          theta = lineGateAt(z);
           // No side leaves every vehicle room: it is not put on the line.
           if (theta === undefined) {
             line = false;
@@ -822,6 +828,47 @@
           line ? track.naturalAngle(z) : undefined,
         );
       } else add(kind, z, lane);
+    }
+    // Before each exit funnel, a gate whose barrier is on the natural line
+    // (a block where no gate fits), so a craft that never steers is not safe
+    // at an exit.
+    {
+      const F = Q.exitFunnel;
+      segs.forEach((s, i) => {
+        if (s.type !== "tube" || segs[i + 1]?.type !== "flat") return;
+        const z = s.z1 - F.length - F.guardLead;
+        if (z < s.z0 + F.guardEntry) return;
+        if (
+          track.objects.some(
+            (o) =>
+              (HAZARDS.includes(o.kind) || o.kind === "boost") &&
+              Math.abs(o.z - z) < F.guardClear,
+          )
+        )
+          return;
+        const theta = lineGateAt(z);
+        if (theta === undefined)
+          add(
+            "block",
+            z,
+            0,
+            { ...K.block, hp: 2, onLine: true, guard: true },
+            track.naturalAngle(z),
+          );
+        else
+          add(
+            "gate",
+            z,
+            0,
+            {
+              gap: K.gateGap,
+              gapAngle: Q.gateGapAngle,
+              onLine: true,
+              guard: true,
+            },
+            theta,
+          );
+      });
     }
     // Traffic keeps to its own stretch of tunnel or road. Each vehicle
     // starts late enough that a craft at cruise catches it before the

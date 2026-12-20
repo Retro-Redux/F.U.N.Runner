@@ -2234,7 +2234,8 @@ check(
       ).join(", "),
   );
 }
-// About half of the tunnel obstacles and gates block the natural line.
+// About half of the tunnel obstacles and gates block the natural line. The
+// guard before each exit funnel is always on it and is not counted.
 for (let i = 0; i < TR.courses.length + 3; i++) {
   const hazards = (
     i < TR.courses.length
@@ -2243,6 +2244,7 @@ for (let i = 0; i < TR.courses.length + 3; i++) {
   ).objects.filter(
     (o) =>
       o.env === "tube" &&
+      !o.guard &&
       ["block", "armored", "drone", "gate"].includes(o.kind),
   );
   const share = hazards.filter((o) => o.onLine).length / hazards.length;

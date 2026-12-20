@@ -255,6 +255,15 @@ const TR = (() => {
         // to pass anything: no obstacle is put there and traffic parks short
         // of it. Gates are kept out of funnels altogether.
         passAngle: 1.6, // rad
+        // A gate with its barrier on the natural line sits this far before
+        // each funnel begins, so a craft that never steers is not safe at an
+        // exit.
+        // None within `guardEntry` of the tunnel's entrance (no time to line
+        // up), or if another obstacle or a boost pad is within `guardClear`
+        // of that spot.
+        guardLead: 1000, // u before the funnel
+        guardEntry: 1500, // u
+        guardClear: 450, // u
       },
     },
     flat: {
