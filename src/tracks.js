@@ -426,7 +426,13 @@
         },
         {
           // Set piece: a convoy of armoured trucks down through the dip.
-          segs: [...dip(road, 6000, 10), road(1200)],
+          segs: [
+            ...dip(road, 6000, 10),
+            road(1200),
+            // A construction zone: one clear lane across the torn-up road.
+            road(3200, 0, 0, { works: [-0.55, 0.55] }),
+            road(900),
+          ],
           events: [
             C(300, "CONVOY"),
             O(1600, -0.6, "armored"),
@@ -701,8 +707,15 @@
           },
         },
         {
-          segs: [road(1500), ...corkscrew(9000, -360, 8), road(2400)],
-          events: [B(800, 0), A(2000, 0, 8, -0.6), D(5500, -0.4, 2), A(8200, 0, 8)],
+          segs: [
+            road(600),
+            // A construction zone before the corkscrew.
+            road(2800, 0, 0, { works: [0.5, -0.45] }),
+            road(600),
+            ...corkscrew(9000, -360, 8),
+            road(2400),
+          ],
+          events: [B(3600, 0), A(4500, 0, 8, -0.6), D(8000, -0.4, 2), A(10700, 0, 8)],
         },
         {
           fork: {
@@ -808,9 +821,9 @@
   // BEGIN LIMITS (written by `node tools/limits.mjs --write`; do not edit by hand)
   const LIMITS = {
     campaign: [
-      [59, 57, 60, 55, 58, 62],
-      [50, 48, 50, 46, 47, 48],
-      [70, 65, 70, 64, 69, 70],
+      [59, 57, 64, 55, 58, 64],
+      [50, 48, 53, 46, 47, 50],
+      [70, 65, 75, 64, 69, 73],
     ],
     endless: [
       [57, 63, 52, 53, 58, 58, 59, 58, 57, 58, 55, 55],
@@ -1190,6 +1203,18 @@
       };
       track.rs = (z) => RS * track.narrowAt(z);
     }
+    // A construction zone at z: the clear lane's centre and half-width (u),
+    // and its centre as a lane (share of the road's half-width less the
+    // rail margin); null outside a zone.
+    track.worksAt = (z, s = track.segAt(z)) => {
+      if (!s.works || s.type !== "flat" || z < s.z0 || z > s.z1) return null;
+      const lane = lerp(s.works[0], s.works[1], TR.smooth((z - s.z0) / s.l));
+      return {
+        lane,
+        centre: lane * (track.roadProfile(z, s).w - 16),
+        half: TUNING.works.lane,
+      };
+    };
     // The exit funnel: the most a craft may be from the floor (rad) at z. PI
     // (no limit) except over the last stretch of a tunnel that opens onto a
     // road, where guide walls close in to endAngle at the mouth.
@@ -1774,9 +1799,12 @@
           const row = rows.find(
             (r) => z > r.z - 400 && z < r.z + (r.n - 1) * K.starSpacing + 400,
           );
-          lane = row
-            ? rowLane(row, clamp((z - row.z) / K.starSpacing, 0, row.n - 1))
-            : 0.4 * Math.sin(z / 1300 + index * 1.7);
+          const works = track.worksAt(z);
+          lane = works
+            ? works.lane
+            : row
+              ? rowLane(row, clamp((z - row.z) / K.starSpacing, 0, row.n - 1))
+              : 0.4 * Math.sin(z / 1300 + index * 1.7);
         }
         star(z, lane);
         z +=
@@ -1805,6 +1833,18 @@
     const G = TUNING.signs,
       signs = (def.splits || []).map((z) => z - TUNING.forkSign.lead),
       peak = (s) => ((s.turn * 1.5) / s.l) * TUNING.tunnel.bendScale;
+    // A construction zone: a warning sign before it, and an open roof of
+    // frames over it.
+    for (const [i, s] of segs.entries())
+      if (s.works && !segs[i - 1]?.works) {
+        const W = TUNING.works;
+        signs.push(s.z0 - W.sign);
+        track.objects.push({ kind: "worksign", z: s.z0 - W.sign, env: "flat" });
+        let end = i;
+        while (segs[end + 1]?.works) end++;
+        for (let z = s.z0 + W.gantryGap / 2; z < segs[end].z1; z += W.gantryGap)
+          track.objects.push({ kind: "gantry", z, env: "flat" });
+      }
     // A sign before each narrow tunnel, its chevrons pointing inward.
     for (const [i, s] of segs.entries())
       if (s.narrow && !segs[i - 1].narrow) {

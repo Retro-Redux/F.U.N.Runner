@@ -387,6 +387,23 @@ const TR = (() => {
       leftColor: "#f2c14e",
       rightColor: "#7fd4c8",
     },
+    // Construction zones: a road segment marked `works: [from, to]` is torn
+    // up except for one clear lane, whose centre moves (eased) from lane
+    // `from` to lane `to` along it. Off the lane the craft's target speed
+    // is cut to `slow` of what it would be.
+    works: {
+      lane: 34, // u; half-width of the clear lane
+      slow: 0.7,
+      shake: 0.7, // screen shake on the rough
+      dust: 0.07, // s between puffs of dust on the rough
+      sign: 900, // u; a warning sign this far before the zone
+      gantryGap: 500, // u between the open roof's frames over the zone
+      gantryTop: 118, // u above the road
+      rubble: ["#2c2421", "#3a2f29"],
+      barrier: ["#ece6da", "#cf3b2f"], // the stripes along the clear lane
+      stripe: 60, // u long each
+      steel: "#8d99a3",
+    },
     // Tunnel mouths. Drawn only: nothing in a run reads them.
     mouth: {
       // An open roof of ribs over the road either side of each mouth.

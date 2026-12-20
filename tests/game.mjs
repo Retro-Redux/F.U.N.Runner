@@ -3538,7 +3538,7 @@ for (let i = 0; i < TR.courses.length + 3; i++) {
     g.time = 99;
     g.objects = keep
       ? g.track.objects.filter((o) =>
-          ["arch", "rib", "door", "bendsign", "narrowsign", "stationsign"].includes(o.kind),
+          ["arch", "rib", "door", "bendsign", "narrowsign", "stationsign", "worksign", "gantry"].includes(o.kind),
         )
       : [];
     g.p.z = 1000;
@@ -3683,5 +3683,103 @@ for (let i = 0; i < TR.courses.length + 3; i++) {
     TR.gateRoom(tight, 30) < TR.gateRoom(wide, 30),
     "the same opening leaves less room in a narrow tunnel",
   );
+}
+// Construction zones: one clear lane across torn-up road. Off it the craft
+// is slowed; a warning sign and an open roof of frames mark the zone.
+{
+  const WK = TR.TUNING.works;
+  for (const i of [2, 5]) {
+    const t = TR.makeTrack(i),
+      zones = t.segs.filter((s) => s.works);
+    check(zones.length > 0, `course ${i + 1} has a construction zone`);
+    for (const s of zones) {
+      check(
+        t.objects.some((o) => o.kind === "worksign" && o.z === s.z0 - WK.sign) &&
+          t.objects.filter((o) => o.kind === "gantry" && o.z > s.z0 && o.z < s.z1)
+            .length === Math.floor((s.l - WK.gantryGap / 2) / WK.gantryGap) + 1,
+        `course ${i + 1}: a warning sign before the zone and frames over it`,
+      );
+      const w = t.worksAt((s.z0 + s.z1) / 2);
+      check(
+        Math.abs(t.worksAt(s.z0, s).lane - s.works[0]) < 1e-9 &&
+          Math.abs(t.worksAt(s.z1, s).lane - s.works[1]) < 1e-9 &&
+          w.half === WK.lane &&
+          Math.abs(w.centre) + w.half < t.roadProfile((s.z0 + s.z1) / 2).w - 16,
+        `course ${i + 1}: the clear lane runs from its first lane to its last, inside the road`,
+      );
+      check(
+        t.objects
+          .filter((o) => o.kind === "star" && o.z >= s.z0 && o.z <= s.z1)
+          .every((o) => Math.abs(o.x - t.worksAt(o.z).centre) < 1e-6),
+        `course ${i + 1}: stars in a zone sit on its clear lane`,
+      );
+      check(
+        !t.objects.some(
+          (o) =>
+            ["drone", "block", "armored", "gate", "boost"].includes(o.kind) &&
+            o.z >= s.z0 &&
+            o.z <= s.z1,
+        ),
+        `course ${i + 1}: nothing else in the way inside a zone`,
+      );
+    }
+    check(
+      t.segs.every((s) => !s.works || s.type === "flat") &&
+        !TR.makeTrack(1).segs.some((s) => s.works),
+      `course ${i + 1}: zones are on the road only`,
+    );
+  }
+  // Off the clear lane the craft settles to `slow` of cruise; on it, cruise.
+  const settle = (offLane) => {
+    const g = clearCourse(2),
+      s = g.track.segs.find((q) => q.works);
+    g.time = 99;
+    g.p.z = s.z0 + 200;
+    g.p.tube = false;
+    g.p.v = g.stat.speed;
+    const speeds = [];
+    for (let i = 0; i < 240; i++) {
+      const w = g.track.worksAt(g.p.z);
+      g.p.x = w.centre + (offLane ? w.half + 30 : 0);
+      g.p.vx = 0;
+      g.update(TR.STEP, 0);
+      speeds.push(g.p.v);
+    }
+    return { v: speeds.at(-1), rough: g.p.rough, g };
+  };
+  const off = settle(true),
+    on = settle(false);
+  check(
+    off.rough && Math.abs(off.v - off.g.stat.speed * WK.slow) < 1,
+    `off the clear lane the craft slows to ${WK.slow} of cruise`,
+  );
+  check(
+    !on.rough && Math.abs(on.v - on.g.stat.speed) < 1e-6,
+    "on the clear lane it keeps cruise speed",
+  );
+  // lineBot keeps to the lane; a craft that never steers does not.
+  for (const [name, bot, most, least] of [
+    ["lineBot", lineBot, 0.1, 0],
+    ["noInputBot", noInputBot, Infinity, 0.5],
+  ]) {
+    const g = new TR.Game();
+    g.newRun(false);
+    g.index = 2;
+    g.loadTrack();
+    g.mode = "play";
+    let rough = 0,
+      zone = 0;
+    while (g.mode === "play") {
+      g.time = 99;
+      const { control, fire } = bot(g);
+      g.update(TR.STEP, control, fire);
+      if (g.track.worksAt(g.p.z)) zone++;
+      if (g.p.rough) rough++;
+    }
+    check(
+      rough * TR.STEP <= most && rough >= least * zone,
+      `course 3: ${name} spends ${(rough * TR.STEP).toFixed(2)} s of ${(zone * TR.STEP).toFixed(2)} s in the zone on the rough`,
+    );
+  }
 }
 console.log(`${count} checks passed`);

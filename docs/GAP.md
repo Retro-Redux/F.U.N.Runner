@@ -13,8 +13,8 @@ Ordered with the biggest gameplay difference first. "Original" claims are source
 | 7 | Time limits are tight; an expert often finishes with under 2 s. No mid-level time additions. | Limits of 61–78 s plus checkpoint bonuses; with damage disabled and no steering, courses 1 and 2 finish with 14–25 s spare. | `src/tracks.js`, `src/game.js` | 665d18b |
 | 8 | 23 levels of 35–90 s, three of them challenges plus a distance finale. | 6 courses plus endless sectors; no challenge levels. | `src/tracks.js` |  |
 | 9 | Routes fork and rejoin on several levels. | A single path only. | `src/tracks.js`, `src/render.js` | 18f46e9 (forks), 9db834c (courses) |
-| 10 | Construction stretches slow you; open roofs, ramps and warning signs mark them. | No construction section type. | `src/tracks.js`, `src/render.js` |  |
-| 11 | Narrow tunnels are a distinct section type. | One tunnel radius; only the flats vary in width. | `src/core.js`, `src/tracks.js` | see commit "Narrow tunnels" (courses 3 and 6, endless from sector 4; `TUNING.tunnel.narrow`) |
+| 10 | Construction stretches slow you; open roofs, ramps and warning signs mark them. | No construction section type. | `src/tracks.js`, `src/render.js` | see commit "Construction zones" (courses 3 and 6; `TUNING.works`; no ramps, which playtest pass 2 removed) |
+| 11 | Narrow tunnels are a distinct section type. | One tunnel radius; only the flats vary in width. | `src/core.js`, `src/tracks.js` | 5667a24 (courses 3 and 6, endless from sector 4; `TUNING.tunnel.narrow`) |
 | 12 | Vehicles move along the track, some armoured and indestructible, and flying attackers appear to shoot. | Static blocks and barrier gates, drones that only bob, and no enemy fire. | `src/tracks.js`, `src/game.js` | 54cc5f5 |
 | 13 | Boost pads chain for rising points (200, 400, 600 and up), and the craft turns wireframe. | Flat 100 points; no chain and no wireframe (boosted ramming already works). | `src/game.js`, `src/render.js` | a044930 (chain scoring), b68a310 (wireframe) |
 | 14 | Counted shields: pieces fall off, survivors pay a doubling bonus. | Hull bar; at zero you lose 3 s and get 35% back. | `src/game.js` |  |

@@ -1202,6 +1202,25 @@
                 th.stripe,
               );
             }
+          // A construction zone: rubble either side of the clear lane, with
+          // barrier stripes along its edges.
+          const wa = t.worksAt(a, seg),
+            wb = t.worksAt(Math.min(b, seg.z1), seg);
+          if (wa && wb) {
+            const WK = TR.TUNING.works,
+              y = R - 0.4,
+              ea = A.pts[0][0],
+              eb = B.pts[0][0],
+              rubble = WK.rubble[Math.floor(a / 72) & 1],
+              bar = WK.barrier[Math.floor(a / WK.stripe) & 1];
+            strip([-ea, y], [wa.centre - wa.half, y], [-eb, y], [wb.centre - wb.half, y], rubble);
+            strip([wa.centre + wa.half, y], [ea, y], [wb.centre + wb.half, y], [eb, y], rubble);
+            for (const d of [-1, 1]) {
+              const xa = wa.centre + d * wa.half,
+                xb = wb.centre + d * wb.half;
+              strip([xa - 3, y - 0.1], [xa + 3, y - 0.1], [xb - 3, y - 0.1], [xb + 3, y - 0.1], bar);
+            }
+          }
         }
 
       }
@@ -1569,6 +1588,79 @@
             );
           }
           ring(R - 12, R - 2, th.rim);
+          break;
+        }
+        case "gantry": {
+          // A frame of the open roof over a construction zone: posts at the
+          // rails and a striped beam across.
+          const WK = TR.TUNING.works,
+            w = track.segAt(z).w + 6,
+            top = R - WK.gantryTop;
+          for (const a of [-w, w])
+            this.face(
+              [
+                [z, a - 5, R],
+                [z, a + 5, R],
+                [z, a + 5, top],
+                [z, a - 5, top],
+              ],
+              WK.steel,
+            );
+          const n = 8;
+          for (let i = 0; i < n; i++) {
+            const x0 = -w + (2 * w * i) / n,
+              x1 = x0 + (2 * w) / n;
+            this.face(
+              [
+                [z, x0, top],
+                [z, x1, top],
+                [z, x1, top + 10],
+                [z, x0, top + 10],
+              ],
+              WK.barrier[i & 1],
+            );
+          }
+          break;
+        }
+        case "worksign": {
+          // Over the road on posts: barrier stripes and, once near enough to
+          // read, its words.
+          const WK = TR.TUNING.works,
+            G = TR.TUNING.signs,
+            w = track.segAt(z).w,
+            yTop = R - G.top,
+            yBot = yTop + G.panel;
+          for (const a of [-w, w])
+            this.face(
+              [
+                [z, a - 4, R],
+                [z, a + 4, R],
+                [z, a + 4, yTop],
+                [z, a - 4, yTop],
+              ],
+              "#bac9c6",
+            );
+          const n = 10;
+          for (let i = 0; i < n; i++) {
+            const x0 = -w + (2 * w * i) / n,
+              x1 = x0 + (2 * w) / n;
+            this.face(
+              [
+                [z, x0, yTop],
+                [z, x1, yTop],
+                [z, x1 - 10, yBot],
+                [z, x0 - 10, yBot],
+              ],
+              WK.barrier[i & 1],
+            );
+          }
+          const mid = this.project(z, 0, (yTop + yBot) / 2);
+          if (mid && mid[2] * w > TR.TUNING.forkSign.readFrom) {
+            const big = mid[2] * w > TR.TUNING.forkSign.readFrom * 2.2 ? 2 : 1,
+              wide = 64 * big;
+            this.rect(mid[0] - wide / 2, mid[1] - 5 * big, wide, 10 * big, G.color);
+            this.text("ROAD WORKS", mid[0], mid[1] - 3 * big, G.ink, big, "center");
+          }
           break;
         }
         case "bendsign":

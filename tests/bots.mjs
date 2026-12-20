@@ -23,6 +23,8 @@ const GATE_AIM = 0.6; // share of the room a gate leaves the craft that it aims 
 const HOLD_REACH = 0.95; // rad from the natural line that steering can hold
 const HAZARDS = ["block", "armored", "drone", "gate", "mine", "crawler", "chaser"];
 const ROAD_ROOM = 75; // u kept from the centre of a road obstacle
+const WORKS_AHEAD = 600; // u; where it reads a construction zone's lane
+const WORKS_MARGIN = 12; // u kept inside the clear lane's edges
 const SHOT_ROOM = 45; // u kept from the line of a flyer's shot
 // How hard the pilot steers. In a tunnel: `angle` per rad it is from where
 // it wants to be, plus `spin` per rad/s it is turning, which steadies it.
@@ -136,6 +138,18 @@ const pilot = (game, see, gain = 1) => {
   // way of obstacles and inside gate openings.
   let targetX = star && star.env === "flat" ? star.x : null;
   const half = game.track.roadProfile(p.z).w - 16;
+  // A construction zone: keep to its clear lane, a little ahead of where
+  // it is now, so as to be in it on arrival.
+  for (const works of [
+    game.track.worksAt(p.z + WORKS_AHEAD),
+    game.track.worksAt(p.z),
+  ]) {
+    if (!works) continue;
+    const room = works.half - WORKS_MARGIN;
+    if (targetX === null) targetX = works.centre;
+    else if (Math.abs(targetX - works.centre) > room)
+      targetX = works.centre + clamp(targetX - works.centre, -room, room);
+  }
   // The nearest thing in the way: traffic, a gate, or a flyer's shot.
   // A flyer taking aim has marked where its shot will land: that is a shot.
   const aimed = game.objects

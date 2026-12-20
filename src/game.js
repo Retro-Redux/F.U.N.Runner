@@ -1169,6 +1169,19 @@
         }
         p.sx = p.x;
         p.sy = t.roadSurface(p.z, p.x) - (R - RS) - p.h;
+        // A construction zone: off its clear lane, on the ground, the craft
+        // is on the rough.
+        const works = t.worksAt(p.z);
+        p.rough =
+          !!works && p.h < T.flat.airborneAbove && Math.abs(p.x - works.centre) > works.half;
+        if (p.rough) {
+          this.shake = Math.max(this.shake, T.works.shake);
+          this.dustT = (this.dustT || 0) - dt;
+          if (this.dustT <= 0) {
+            this.dustT = T.works.dust;
+            this.burst(p.z, p.sx, p.sy, T.works.rubble[1], 3);
+          }
+        }
         p.roll *= Math.exp(-dt * T.flat.levelRate);
       }
       // Body: it rolls into the turn and points its nose at it, following
@@ -1197,7 +1210,8 @@
           s.speed *
           (boosted
             ? 1 + (B.multiplier - 1) * Math.min(1, p.boost / B.decay)
-            : 1);
+            : 1) *
+          (p.rough && !p.tube ? T.works.slow : 1);
       // Acceleration: the ship's own; a boost adds enough to reach full boost
       // speed from cruise in `ramp`; after an armoured crash it is held down
       // so that the climb back to cruise takes about `recovery` seconds.

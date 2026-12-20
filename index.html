@@ -388,6 +388,23 @@ const TR = (() => {
       leftColor: "#f2c14e",
       rightColor: "#7fd4c8",
     },
+    // Construction zones: a road segment marked `works: [from, to]` is torn
+    // up except for one clear lane, whose centre moves (eased) from lane
+    // `from` to lane `to` along it. Off the lane the craft's target speed
+    // is cut to `slow` of what it would be.
+    works: {
+      lane: 34, // u; half-width of the clear lane
+      slow: 0.7,
+      shake: 0.7, // screen shake on the rough
+      dust: 0.07, // s between puffs of dust on the rough
+      sign: 900, // u; a warning sign this far before the zone
+      gantryGap: 500, // u between the open roof's frames over the zone
+      gantryTop: 118, // u above the road
+      rubble: ["#2c2421", "#3a2f29"],
+      barrier: ["#ece6da", "#cf3b2f"], // the stripes along the clear lane
+      stripe: 60, // u long each
+      steel: "#8d99a3",
+    },
     // Tunnel mouths. Drawn only: nothing in a run reads them.
     mouth: {
       // An open roof of ribs over the road either side of each mouth.
@@ -1342,7 +1359,13 @@ const TR = (() => {
         },
         {
           // Set piece: a convoy of armoured trucks down through the dip.
-          segs: [...dip(road, 6000, 10), road(1200)],
+          segs: [
+            ...dip(road, 6000, 10),
+            road(1200),
+            // A construction zone: one clear lane across the torn-up road.
+            road(3200, 0, 0, { works: [-0.55, 0.55] }),
+            road(900),
+          ],
           events: [
             C(300, "CONVOY"),
             O(1600, -0.6, "armored"),
@@ -1617,8 +1640,15 @@ const TR = (() => {
           },
         },
         {
-          segs: [road(1500), ...corkscrew(9000, -360, 8), road(2400)],
-          events: [B(800, 0), A(2000, 0, 8, -0.6), D(5500, -0.4, 2), A(8200, 0, 8)],
+          segs: [
+            road(600),
+            // A construction zone before the corkscrew.
+            road(2800, 0, 0, { works: [0.5, -0.45] }),
+            road(600),
+            ...corkscrew(9000, -360, 8),
+            road(2400),
+          ],
+          events: [B(3600, 0), A(4500, 0, 8, -0.6), D(8000, -0.4, 2), A(10700, 0, 8)],
         },
         {
           fork: {
@@ -1724,9 +1754,9 @@ const TR = (() => {
   // BEGIN LIMITS (written by `node tools/limits.mjs --write`; do not edit by hand)
   const LIMITS = {
     campaign: [
-      [59, 57, 60, 55, 58, 62],
-      [50, 48, 50, 46, 47, 48],
-      [70, 65, 70, 64, 69, 70],
+      [59, 57, 64, 55, 58, 64],
+      [50, 48, 53, 46, 47, 50],
+      [70, 65, 75, 64, 69, 73],
     ],
     endless: [
       [57, 63, 52, 53, 58, 58, 59, 58, 57, 58, 55, 55],
@@ -2106,6 +2136,18 @@ const TR = (() => {
       };
       track.rs = (z) => RS * track.narrowAt(z);
     }
+    // A construction zone at z: the clear lane's centre and half-width (u),
+    // and its centre as a lane (share of the road's half-width less the
+    // rail margin); null outside a zone.
+    track.worksAt = (z, s = track.segAt(z)) => {
+      if (!s.works || s.type !== "flat" || z < s.z0 || z > s.z1) return null;
+      const lane = lerp(s.works[0], s.works[1], TR.smooth((z - s.z0) / s.l));
+      return {
+        lane,
+        centre: lane * (track.roadProfile(z, s).w - 16),
+        half: TUNING.works.lane,
+      };
+    };
     // The exit funnel: the most a craft may be from the floor (rad) at z. PI
     // (no limit) except over the last stretch of a tunnel that opens onto a
     // road, where guide walls close in to endAngle at the mouth.
@@ -2690,9 +2732,12 @@ const TR = (() => {
           const row = rows.find(
             (r) => z > r.z - 400 && z < r.z + (r.n - 1) * K.starSpacing + 400,
           );
-          lane = row
-            ? rowLane(row, clamp((z - row.z) / K.starSpacing, 0, row.n - 1))
-            : 0.4 * Math.sin(z / 1300 + index * 1.7);
+          const works = track.worksAt(z);
+          lane = works
+            ? works.lane
+            : row
+              ? rowLane(row, clamp((z - row.z) / K.starSpacing, 0, row.n - 1))
+              : 0.4 * Math.sin(z / 1300 + index * 1.7);
         }
         star(z, lane);
         z +=
@@ -2721,6 +2766,18 @@ const TR = (() => {
     const G = TUNING.signs,
       signs = (def.splits || []).map((z) => z - TUNING.forkSign.lead),
       peak = (s) => ((s.turn * 1.5) / s.l) * TUNING.tunnel.bendScale;
+    // A construction zone: a warning sign before it, and an open roof of
+    // frames over it.
+    for (const [i, s] of segs.entries())
+      if (s.works && !segs[i - 1]?.works) {
+        const W = TUNING.works;
+        signs.push(s.z0 - W.sign);
+        track.objects.push({ kind: "worksign", z: s.z0 - W.sign, env: "flat" });
+        let end = i;
+        while (segs[end + 1]?.works) end++;
+        for (let z = s.z0 + W.gantryGap / 2; z < segs[end].z1; z += W.gantryGap)
+          track.objects.push({ kind: "gantry", z, env: "flat" });
+      }
     // A sign before each narrow tunnel, its chevrons pointing inward.
     for (const [i, s] of segs.entries())
       if (s.narrow && !segs[i - 1].narrow) {
@@ -3936,6 +3993,19 @@ const TR = (() => {
         }
         p.sx = p.x;
         p.sy = t.roadSurface(p.z, p.x) - (R - RS) - p.h;
+        // A construction zone: off its clear lane, on the ground, the craft
+        // is on the rough.
+        const works = t.worksAt(p.z);
+        p.rough =
+          !!works && p.h < T.flat.airborneAbove && Math.abs(p.x - works.centre) > works.half;
+        if (p.rough) {
+          this.shake = Math.max(this.shake, T.works.shake);
+          this.dustT = (this.dustT || 0) - dt;
+          if (this.dustT <= 0) {
+            this.dustT = T.works.dust;
+            this.burst(p.z, p.sx, p.sy, T.works.rubble[1], 3);
+          }
+        }
         p.roll *= Math.exp(-dt * T.flat.levelRate);
       }
       // Body: it rolls into the turn and points its nose at it, following
@@ -3964,7 +4034,8 @@ const TR = (() => {
           s.speed *
           (boosted
             ? 1 + (B.multiplier - 1) * Math.min(1, p.boost / B.decay)
-            : 1);
+            : 1) *
+          (p.rough && !p.tube ? T.works.slow : 1);
       // Acceleration: the ship's own; a boost adds enough to reach full boost
       // speed from cruise in `ramp`; after an armoured crash it is held down
       // so that the climb back to cruise takes about `recovery` seconds.
@@ -6172,6 +6243,25 @@ const TR = (() => {
                 th.stripe,
               );
             }
+          // A construction zone: rubble either side of the clear lane, with
+          // barrier stripes along its edges.
+          const wa = t.worksAt(a, seg),
+            wb = t.worksAt(Math.min(b, seg.z1), seg);
+          if (wa && wb) {
+            const WK = TR.TUNING.works,
+              y = R - 0.4,
+              ea = A.pts[0][0],
+              eb = B.pts[0][0],
+              rubble = WK.rubble[Math.floor(a / 72) & 1],
+              bar = WK.barrier[Math.floor(a / WK.stripe) & 1];
+            strip([-ea, y], [wa.centre - wa.half, y], [-eb, y], [wb.centre - wb.half, y], rubble);
+            strip([wa.centre + wa.half, y], [ea, y], [wb.centre + wb.half, y], [eb, y], rubble);
+            for (const d of [-1, 1]) {
+              const xa = wa.centre + d * wa.half,
+                xb = wb.centre + d * wb.half;
+              strip([xa - 3, y - 0.1], [xa + 3, y - 0.1], [xb - 3, y - 0.1], [xb + 3, y - 0.1], bar);
+            }
+          }
         }
 
       }
@@ -6539,6 +6629,79 @@ const TR = (() => {
             );
           }
           ring(R - 12, R - 2, th.rim);
+          break;
+        }
+        case "gantry": {
+          // A frame of the open roof over a construction zone: posts at the
+          // rails and a striped beam across.
+          const WK = TR.TUNING.works,
+            w = track.segAt(z).w + 6,
+            top = R - WK.gantryTop;
+          for (const a of [-w, w])
+            this.face(
+              [
+                [z, a - 5, R],
+                [z, a + 5, R],
+                [z, a + 5, top],
+                [z, a - 5, top],
+              ],
+              WK.steel,
+            );
+          const n = 8;
+          for (let i = 0; i < n; i++) {
+            const x0 = -w + (2 * w * i) / n,
+              x1 = x0 + (2 * w) / n;
+            this.face(
+              [
+                [z, x0, top],
+                [z, x1, top],
+                [z, x1, top + 10],
+                [z, x0, top + 10],
+              ],
+              WK.barrier[i & 1],
+            );
+          }
+          break;
+        }
+        case "worksign": {
+          // Over the road on posts: barrier stripes and, once near enough to
+          // read, its words.
+          const WK = TR.TUNING.works,
+            G = TR.TUNING.signs,
+            w = track.segAt(z).w,
+            yTop = R - G.top,
+            yBot = yTop + G.panel;
+          for (const a of [-w, w])
+            this.face(
+              [
+                [z, a - 4, R],
+                [z, a + 4, R],
+                [z, a + 4, yTop],
+                [z, a - 4, yTop],
+              ],
+              "#bac9c6",
+            );
+          const n = 10;
+          for (let i = 0; i < n; i++) {
+            const x0 = -w + (2 * w * i) / n,
+              x1 = x0 + (2 * w) / n;
+            this.face(
+              [
+                [z, x0, yTop],
+                [z, x1, yTop],
+                [z, x1 - 10, yBot],
+                [z, x0 - 10, yBot],
+              ],
+              WK.barrier[i & 1],
+            );
+          }
+          const mid = this.project(z, 0, (yTop + yBot) / 2);
+          if (mid && mid[2] * w > TR.TUNING.forkSign.readFrom) {
+            const big = mid[2] * w > TR.TUNING.forkSign.readFrom * 2.2 ? 2 : 1,
+              wide = 64 * big;
+            this.rect(mid[0] - wide / 2, mid[1] - 5 * big, wide, 10 * big, G.color);
+            this.text("ROAD WORKS", mid[0], mid[1] - 3 * big, G.ink, big, "center");
+          }
           break;
         }
         case "bendsign":
