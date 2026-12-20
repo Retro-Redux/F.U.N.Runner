@@ -985,7 +985,11 @@
             });
         }
         for (const o of u.objects)
-          if (o.z >= alt.z0 && o.z < alt.z1 && o.kind !== "arch") {
+          if (
+            o.z >= alt.z0 &&
+            o.z < alt.z1 &&
+            !["arch", "rib", "door"].includes(o.kind)
+          ) {
             const near = ahead(o.z);
             if (near > 60 && near < CAM.far)
               items.push({ key: near + CAM.branchBehind, o, track: u });
@@ -1512,6 +1516,142 @@
         case "arch":
           ring(99, 109, th.rim);
           break;
+        case "rib": {
+          // An arch over the road from rail to rail, meeting the tunnel's
+          // own round where the road becomes the mouth.
+          const M = TR.TUNING.mouth,
+            c = track.roadCross(z),
+            [rx, ry] = c.rail(1),
+            at = (t, grow) => [
+              z,
+              (rx + grow) * Math.cos(t),
+              ry - (ry + R + grow) * Math.sin(t),
+            ],
+            n = 10;
+          for (let i = 0; i < n; i++) {
+            const a = (i * PI) / n,
+              b = ((i + 1) * PI) / n;
+            this.face(
+              [at(a, 0), at(a, M.ribWidth), at(b, M.ribWidth), at(b, 0)],
+              i % 2 ? th.rim : th.wall[0],
+            );
+          }
+          break;
+        }
+        case "door": {
+          const open = TR.doorOpen(z - p.z);
+          if (open >= 1) break;
+          // Iris blades from the rim toward the middle, drawn back as it opens.
+          const M = TR.TUNING.mouth,
+            inner = (R - 2) * open,
+            twist = M.bladeTwist * (1 - open);
+          for (let i = 0; i < M.blades; i++) {
+            const a = (i * TAU) / M.blades,
+              b = ((i + 1.15) * TAU) / M.blades;
+            this.face(
+              [
+                this.ring(z, R - 2, a),
+                this.ring(z, R - 2, b),
+                this.ring(z, inner, b + twist),
+                this.ring(z, inner, a + twist),
+              ],
+              i % 2 ? th.wall[0] : th.wall[1],
+            );
+          }
+          ring(R - 12, R - 2, th.rim);
+          break;
+        }
+        case "bendsign":
+        case "stationsign": {
+          const G = TR.TUNING.signs;
+          if (o.env === "tube") {
+            // A curved panel hanging from the ceiling, chevrons pointing the
+            // way the tunnel turns.
+            const top = -PI / 2,
+              r0 = R - 2,
+              r1 = R - 2 - G.tubeDepth,
+              n = 8;
+            for (let i = 0; i < n; i++) {
+              const a = top - G.tubeSpan + (i * 2 * G.tubeSpan) / n,
+                b = a + (2 * G.tubeSpan) / n;
+              this.face(
+                [this.ring(z, r0, a), this.ring(z, r0, b), this.ring(z, r1, b), this.ring(z, r1, a)],
+                G.color,
+              );
+            }
+            const span = (2 * G.tubeSpan) / (G.chevrons + 1),
+              rm = (r0 + r1) / 2;
+            for (let c = 0; c < G.chevrons; c++) {
+              const a = top - G.tubeSpan + span * (c + 0.75),
+                d = o.dir * span * 0.45,
+                t = span * 0.18,
+                [p0, p1] = o.dir > 0 ? [a, a] : [a + span * 0.45, a + span * 0.45];
+              this.face(
+                [
+                  this.ring(z, r0 - 3, p0),
+                  this.ring(z, rm, p0 + d),
+                  this.ring(z, r1 + 3, p1),
+                  this.ring(z, r1 + 3, p1 + t),
+                  this.ring(z, rm, p0 + d + t),
+                  this.ring(z, r0 - 3, p0 + t),
+                ],
+                G.ink,
+              );
+            }
+            break;
+          }
+          // Over the road on posts at the rails.
+          const w = track.segAt(z).w,
+            yTop = R - G.top,
+            yBot = yTop + G.panel,
+            half = w * 0.55;
+          for (const a of [-w, w])
+            this.face(
+              [
+                [z, a - 4, R],
+                [z, a + 4, R],
+                [z, a + 4, yTop],
+                [z, a - 4, yTop],
+              ],
+              "#bac9c6",
+            );
+          this.face(
+            [
+              [z, -w, yTop],
+              [z, w, yTop],
+              [z, w, yBot],
+              [z, -w, yBot],
+            ],
+            G.color,
+          );
+          if (o.kind === "stationsign") {
+            const mid = this.project(z, 0, (yTop + yBot) / 2);
+            if (mid && mid[2] * w > TR.TUNING.forkSign.readFrom) {
+              const big = mid[2] * w > TR.TUNING.forkSign.readFrom * 2.2 ? 2 : 1;
+              this.text("SERVICE", mid[0], mid[1] - 3 * big, G.ink, big, "center");
+            }
+            break;
+          }
+          const step = (2 * half) / G.chevrons;
+          for (let c = 0; c < G.chevrons; c++) {
+            const x0 = -half + step * (c + 0.25),
+              d = o.dir * step * 0.4,
+              t = step * 0.16,
+              base = o.dir > 0 ? x0 : x0 + step * 0.4;
+            this.face(
+              [
+                [z, base, yTop + 3],
+                [z, base + d, (yTop + yBot) / 2],
+                [z, base, yBot - 3],
+                [z, base + t, yBot - 3],
+                [z, base + d + t, (yTop + yBot) / 2],
+                [z, base + t, yTop + 3],
+              ],
+              G.ink,
+            );
+          }
+          break;
+        }
         case "forksign": {
           // Over the road before a fork: a panel for each branch with an
           // arrow and its word, on posts at the rails.

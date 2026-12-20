@@ -1744,9 +1744,44 @@
           K.naturalSpeed;
       }
     }
+    const M = TUNING.mouth;
     for (let i = 1; i < segs.length; i++)
-      if (segs[i].type !== segs[i - 1].type)
-        track.objects.push({ kind: "arch", z: segs[i].z0, env: segs[i].type });
+      if (segs[i].type !== segs[i - 1].type) {
+        const z0 = segs[i].z0,
+          entering = segs[i].type === "tube";
+        track.objects.push({ kind: "arch", z: z0, env: segs[i].type });
+        // The open ribbed roof over the road outside the mouth, and an iris
+        // door in an entrance.
+        for (let n = 1; n <= M.ribs; n++)
+          track.objects.push({
+            kind: "rib",
+            z: z0 + (entering ? -n : n) * M.ribGap,
+            env: "flat",
+          });
+        if (entering) track.objects.push({ kind: "door", z: z0 + 2, env: "tube" });
+      }
+    // A sign before each strong bend, pointing the way it turns. A run of
+    // segments turning the same way is one bend.
+    const G = TUNING.signs,
+      signs = (def.splits || []).map((z) => z - TUNING.forkSign.lead),
+      peak = (s) => ((s.turn * 1.5) / s.l) * TUNING.tunnel.bendScale;
+    for (let i = 0; i < segs.length; i++) {
+      const s = segs[i],
+        prev = segs[i - 1];
+      if (Math.abs(peak(s)) < G.minBend) continue;
+      if (prev && Math.sign(prev.turn) === Math.sign(s.turn) && Math.abs(peak(prev)) >= G.minBend)
+        continue;
+      const z = s.z0 - G.lead;
+      if (z < G.start || signs.some((t) => Math.abs(t - z) < G.spacing)) continue;
+      signs.push(z);
+      track.objects.push({
+        kind: "bendsign",
+        z,
+        dir: Math.sign(s.turn),
+        env: track.segAt(z).type,
+      });
+    }
+    track.objects.push({ kind: "stationsign", z: len - G.station, env: "flat" });
     track.objects.push({ kind: "finish", z: len, env: "flat" });
     track.objects.push({ kind: "servicepad", z: len + 210, env: "flat" });
     track.objects.sort((a, b) => a.z - b.z);

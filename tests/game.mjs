@@ -3449,4 +3449,102 @@ for (let i = 0; i < TR.courses.length + 3; i++) {
     "with time to spare the craft does not flash",
   );
 }
+// Tunnel mouths and signs: a ribbed roof either side of each mouth, an
+// iris door in each entrance, chevron signs before strong bends and a sign
+// before the service stop. Drawn only.
+{
+  const M = TR.TUNING.mouth,
+    G = TR.TUNING.signs;
+  const peak = (s) => ((s.turn * 1.5) / s.l) * TR.TUNING.tunnel.bendScale;
+  for (const [i, endless] of [
+    [0, false], [1, false], [2, false], [3, false], [4, false], [5, false],
+    [3, true], [7, true],
+  ]) {
+    const t = TR.makeTrack(i, endless, 77),
+      name = endless ? `sector ${i + 1}` : `course ${i + 1}`,
+      of = (k) => t.objects.filter((o) => o.kind === k);
+    const mouths = t.segs.filter((s, n) => n && s.type !== t.segs[n - 1].type);
+    check(
+      mouths.every((s) =>
+        Array.from({ length: M.ribs }, (_, n) =>
+          s.z0 + (s.type === "tube" ? -1 : 1) * (n + 1) * M.ribGap,
+        ).every((z) => of("rib").some((o) => o.z === z)),
+      ) && of("rib").length === mouths.length * M.ribs,
+      `${name}: a ribbed roof on either side of every tunnel mouth`,
+    );
+    check(
+      mouths.filter((s) => s.type === "tube").every((s) =>
+        of("door").some((o) => o.z === s.z0 + 2),
+      ) && of("door").length === mouths.filter((s) => s.type === "tube").length,
+      `${name}: an iris door in every tunnel entrance, and none elsewhere`,
+    );
+    const signs = of("bendsign");
+    check(
+      (endless || signs.length > 0) &&
+        signs.every((o) => {
+          const s = t.segAt(o.z + G.lead);
+          return (
+            Math.abs(s.z0 - G.lead - o.z) < 1e-6 &&
+            Math.abs(peak(s)) >= G.minBend &&
+            o.dir === Math.sign(s.turn)
+          );
+        }),
+      `${name}: each bend sign stands ${G.lead} u before a strong bend and points the way it turns`,
+    );
+    const zs = signs.map((o) => o.z).sort((a, b) => a - b);
+    check(
+      zs.every((z, n) => !n || z - zs[n - 1] >= G.spacing) &&
+        zs.every((z) => z >= G.start),
+      `${name}: bend signs are kept ${G.spacing} u apart`,
+    );
+    // Every strong bend gets a sign, unless another sign is too close.
+    check(
+      t.segs.every((s, n) => {
+        const prev = t.segs[n - 1];
+        if (Math.abs(peak(s)) < G.minBend) return true;
+        if (prev && Math.sign(prev.turn) === Math.sign(s.turn) && Math.abs(peak(prev)) >= G.minBend)
+          return true;
+        const z = s.z0 - G.lead;
+        return (
+          z < G.start ||
+          signs.some((o) => o.z === z) ||
+          zs.some((y) => y !== z && Math.abs(y - z) < G.spacing) ||
+          of("forksign").some((o) => Math.abs(o.z - z) < G.spacing)
+        );
+      }),
+      `${name}: every strong bend has a sign unless one stands close by`,
+    );
+    check(
+      of("stationsign").length === 1 &&
+        of("stationsign")[0].z === t.len - G.station,
+      `${name}: one sign before the service stop`,
+    );
+  }
+  // The door opens as the craft comes: shut beyond openFrom, open by openBy.
+  check(
+    TR.doorOpen(M.openFrom + 1) === 0 &&
+      TR.doorOpen(M.openBy) === 1 &&
+      TR.doorOpen(M.openBy - 500) === 1,
+    "an iris door is shut far off and fully open by the time the craft is close",
+  );
+  let rising = true;
+  for (let d = M.openFrom; d > M.openBy; d -= 50)
+    rising &&= TR.doorOpen(d - 50) >= TR.doorOpen(d);
+  check(rising, "an iris door only ever opens as the craft comes");
+  // Nothing in a run reads them: a run through them is the same as without.
+  const run = (keep) => {
+    const g = clearCourse(2);
+    g.time = 99;
+    g.objects = keep
+      ? g.track.objects.filter((o) =>
+          ["arch", "rib", "door", "bendsign", "stationsign"].includes(o.kind),
+        )
+      : [];
+    g.p.z = 1000;
+    for (let i = 0; i < 120 * 20; i++) g.update(TR.STEP, i % 240 < 120 ? 1 : -1);
+    const p = g.p;
+    return JSON.stringify([p.z, p.a, p.sx, p.sy, p.v, p.armor, g.score, g.time]);
+  };
+  check(run(true) === run(false), "doors, ribs and signs never touch a run");
+}
 console.log(`${count} checks passed`);

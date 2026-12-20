@@ -381,6 +381,37 @@ const TR = (() => {
       leftColor: "#f2c14e",
       rightColor: "#7fd4c8",
     },
+    // Tunnel mouths. Drawn only: nothing in a run reads them.
+    mouth: {
+      // An open roof of ribs over the road either side of each mouth.
+      ribs: 5,
+      ribGap: 140, // u between ribs
+      ribWidth: 9, // u from a rib's inner edge to its outer edge
+      // An iris door in each entrance: blades that draw back into the rim
+      // as the craft comes. Closed beyond openFrom, fully open by openBy.
+      blades: 8,
+      openFrom: 2600, // u ahead of the craft
+      openBy: 1300, // u ahead
+      bladeTwist: 0.7, // rad each blade's tip leads its root
+    },
+    // Signs before strong bends, and before the service stop. Drawn only.
+    signs: {
+      lead: 900, // u before the bend
+      // A bend earns a sign where its peak strength (path bend times the
+      // tunnel's bendScale) is at least this. A run of segments turning the
+      // same way is one bend.
+      minBend: 1,
+      spacing: 1500, // u kept clear after another sign or a fork sign
+      start: 800, // u; no sign before this
+      station: 1100, // u before the finish
+      color: "#f4f0de",
+      ink: "#10202c",
+      tubeSpan: 0.5, // rad either side of the ceiling (tunnel signs)
+      tubeDepth: 22, // u a tunnel sign hangs below the ceiling
+      top: 104, // u above the road (road signs)
+      panel: 26, // u tall (road signs)
+      chevrons: 3,
+    },
     // The craft's drawn shape. Drawn only: collision uses track units.
     craft: {
       height: 0.7, // share of the modelled height: lower is a flatter craft
@@ -831,6 +862,13 @@ const TR = (() => {
       return this.value[this.device];
     }
   }
+  // How far open a tunnel's iris door is, 0 to 1, with the craft `ahead`
+  // u short of it.
+  const doorOpen = (ahead) => {
+    const M = TUNING.mouth,
+      t = clamp((M.openFrom - ahead) / (M.openFrom - M.openBy), 0, 1);
+    return t * t * (3 - 2 * t);
+  };
   const safeWrite = (key, val) => {
     try {
       localStorage.setItem(key, JSON.stringify(val));
@@ -861,5 +899,6 @@ const TR = (() => {
     stats,
     safeRead,
     safeWrite,
+    doorOpen,
   };
 })();
