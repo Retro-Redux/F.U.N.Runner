@@ -3369,4 +3369,84 @@ for (let i = 0; i < TR.courses.length + 3; i++) {
     "the tuning panel hides again",
   );
 }
+// The craft's look in a race: a wireframe while boosted, and a yellow
+// flash when the clock is nearly out.
+{
+  const L = TR.TUNING.look;
+  // A drawing context that records what each fill and stroke used.
+  const record = () => {
+    const log = [];
+    let fillStyle = "",
+      strokeStyle = "",
+      globalAlpha = 1;
+    const ctx = new Proxy(
+      {},
+      {
+        get: (_, k) =>
+          k === "fillStyle"
+            ? fillStyle
+            : k === "strokeStyle"
+              ? strokeStyle
+              : k === "globalAlpha"
+                ? globalAlpha
+                : k === "fill"
+                  ? () => log.push(["fill", fillStyle, globalAlpha])
+                  : k === "stroke"
+                    ? () => log.push(["stroke", strokeStyle, globalAlpha])
+                    : k === "measureText"
+                      ? () => ({ width: 0 })
+                      : () => {},
+        set: (_, k, v) => {
+          if (k === "fillStyle") fillStyle = v;
+          else if (k === "strokeStyle") strokeStyle = v;
+          else if (k === "globalAlpha") globalAlpha = v;
+          return true;
+        },
+      },
+    );
+    return { ctx, log };
+  };
+  const draw = (setup) => {
+    const g = clearCourse(1);
+    g.time = 40;
+    setup(g);
+    const { ctx, log } = record();
+    const r = new TR.Renderer({ getContext: () => ctx });
+    r.setCamera(g);
+    r.vehicle(g);
+    return log;
+  };
+  const plain = draw(() => {});
+  check(
+    plain.some(([k]) => k === "fill") &&
+      !plain.some(([k, c]) => k === "stroke" && c === L.wire.color),
+    "unboosted, the craft is drawn solid",
+  );
+  const wire = draw((g) => (g.p.boost = 1));
+  check(
+    wire.filter(([k, c]) => k === "stroke" && c === L.wire.color).length ===
+      plain.filter(([k]) => k === "fill").length &&
+      wire
+        .filter(([k]) => k === "fill")
+        .every(([, , a]) => a === L.wire.body),
+    "boosted, the craft is a wireframe: every face outlined over a see-through body",
+  );
+  const flashing = (time, clock) =>
+    draw((g) => {
+      g.time = time;
+      g.clock = clock;
+    });
+  const fills = (log) => log.filter(([k]) => k === "fill").map(([, c]) => c);
+  const on = 0.01 / L.lowTime.rate,
+    off = 0.5 / L.lowTime.rate + 0.01 / L.lowTime.rate;
+  check(
+    fills(flashing(L.lowTime.below - 1, on)).join() !== fills(plain).join() &&
+      fills(flashing(L.lowTime.below - 1, off)).join() === fills(plain).join(),
+    "with time nearly out the craft flashes, on and off",
+  );
+  check(
+    fills(flashing(L.lowTime.below + 1, on)).join() === fills(plain).join(),
+    "with time to spare the craft does not flash",
+  );
+}
 console.log(`${count} checks passed`);

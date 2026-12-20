@@ -363,6 +363,12 @@ const TR = (() => {
         flyer: "#e9e2cf",
       },
       muzzle: 0.06, // s a muzzle flash shows when a laser fires
+      // While boosted the craft is drawn as a glowing wireframe: its edges
+      // only, over a dark see-through body.
+      wire: { color: "#7ff6ff", body: 0.35 }, // body: opacity of the dark fill
+      // With less than `below` s on the clock the craft flashes toward
+      // `color`, `rate` times a second.
+      lowTime: { below: 8, rate: 4, color: "#ffe63d", share: 0.75 },
     },
     // A set piece is called out at the top of the screen this far before it.
     callout: { lead: 1500 }, // u

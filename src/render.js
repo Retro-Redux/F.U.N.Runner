@@ -663,7 +663,36 @@
         });
       }
       faces.sort((a, b) => b.d - a.d);
-      for (const f of faces) this.poly(f.p, f.c, true);
+      const L = TR.TUNING.look,
+        racing = game.mode === "play" || game.mode === "countdown";
+      if (racing && p.boost > 0) {
+        // Boosted: a glowing wireframe over a dark see-through body.
+        const g = this.g;
+        g.globalAlpha = L.wire.body;
+        for (const f of faces) this.poly(f.p, "#05070c");
+        g.globalAlpha = 1;
+        for (const f of faces) this.outline(f.p, L.wire.color);
+        return;
+      }
+      const flash =
+        racing &&
+        game.time < L.lowTime.below &&
+        Math.floor(game.clock * L.lowTime.rate * 2) % 2 === 0;
+      for (const f of faces) {
+        const c = flash ? this.mix(f.c, L.lowTime.color, L.lowTime.share) : f.c;
+        this.poly(f.p, c, true);
+      }
+    }
+    outline(p, c) {
+      const g = this.g;
+      if (p.some((v) => !Number.isFinite(v))) return;
+      g.strokeStyle = c;
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(p[0], p[1]);
+      for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]);
+      g.closePath();
+      g.stroke();
     }
     // The credit tally: where the shop will slide in, until it does.
     tallyPanel(game) {
