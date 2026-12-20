@@ -340,6 +340,119 @@ const straightTube = (ship = 0, up = {}) => {
   };
   return g;
 };
+// ---- Forks (playtest pass 2) ----
+{
+  const F = (l, o = {}) => ({ type: "flat", l, w: 150, ...o }),
+    Tb = (l, o = {}) => ({ type: "tube", l, w: 150, ...o });
+  const forkCourse = (left, right) => ({
+    name: "FORKS",
+    hint: "",
+    theme: 0,
+    target: 1,
+    parts: [
+      { segs: [F(3000)], events: [] },
+      { fork: { safe: "right", left, right } },
+      { segs: [F(3000)], events: [["stars", 600, 0, 4]] },
+    ],
+  });
+  const left = {
+      sign: "HILL",
+      segs: [
+        F(1500, { turn: -0.45, rise: -0.08 }),
+        F(3000, { turn: 0.9, rise: 0.16 }),
+        F(1500, { turn: -0.45, rise: -0.08 }),
+      ],
+      events: [["stars", 200, 0, 3]],
+    },
+    right = {
+      sign: "TUNNEL",
+      segs: [F(1500, { turn: 0.45 }), Tb(3000, { turn: -0.9 }), F(1500, { turn: 0.45 })],
+      events: [["stars", 200, 0, 5]],
+    };
+  const saved = TR.courses[0];
+  const course = (def) => {
+    TR.courses[0] = def;
+    try {
+      return TR.makeTrack(0);
+    } finally {
+      TR.courses[0] = saved;
+    }
+  };
+  const t = course(forkCourse(left, right));
+  const routes = Object.values(t.routes);
+  check(routes.length === 2, "a course with one fork has two routes");
+  // Both branches rejoin: past the fork the two routes run on together.
+  const [a, b] = [t.routes["0"], t.routes["1"]];
+  const after = (u) => u.path(u.forks[0].z1 + 800);
+  check(
+    Math.hypot(after(a).x - after(b).x, after(a).y - after(b).y, after(a).z - after(b).z) <
+      15,
+    "the two branches rejoin and run on as one road",
+  );
+  check(
+    Math.abs(after(a).heading - after(b).heading) < 1e-9,
+    "and head the same way",
+  );
+  check(
+    routes.every((u) => {
+      const sign = u.objects.find((o) => o.kind === "forksign");
+      return (
+        sign &&
+        sign.left === "HILL" &&
+        sign.right === "TUNNEL" &&
+        sign.z < u.forks[0].z0
+      );
+    }),
+    "a sign before the split names both branches",
+  );
+  check(
+    new Set(routes.map((u) => u.target)).size === 1,
+    "every route has the same star target",
+  );
+  // A craft takes the branch on its side of the road at the split, and what
+  // lies ahead comes from that branch.
+  for (const [steer, side] of [
+    [-1, 0],
+    [1, 1],
+  ]) {
+    TR.courses[0] = forkCourse(left, right);
+    const g = clearCourse(0);
+    TR.courses[0] = saved;
+    g.objects = g.track.objects.map((o) => ({ ...o }));
+    while (g.p.z < g.track.forks[0].z0 + 50) {
+      g.time = 99;
+      g.update(TR.STEP, g.p.z > 1200 ? steer : 0);
+    }
+    check(
+      g.track.choice[0] === side,
+      `steering ${side ? "right" : "left"} before the split takes the ${side ? "right" : "left"} branch`,
+    );
+    check(
+      g.objects
+        .filter((o) => o.z >= g.track.forks[0].z0)
+        .every((o) => g.track.objects.some((q) => q.z === o.z && q.kind === o.kind)),
+      "what lies past the split comes from the branch taken",
+    );
+  }
+  // Forks that cannot work are refused when the course is built.
+  let refused = 0;
+  try {
+    course(forkCourse(left, { ...right, segs: [F(1500, { turn: 0.45 }), F(3000)] }));
+  } catch {
+    refused++;
+  }
+  try {
+    course(forkCourse({ ...left, segs: [Tb(6000)] }, { ...right, segs: [Tb(6000)] }));
+  } catch {
+    refused++;
+  }
+  check(refused === 2, "branches that do not rejoin, or a split in a tunnel, are refused");
+  // lineBot takes the safer branch, as marked.
+  TR.courses[0] = forkCourse(left, right);
+  const run = runBot(TR, 0, lineBot, 0, false, false);
+  TR.courses[0] = saved;
+  check(run.finished && run.choice?.[0] === 1, "lineBot takes the safer branch and finishes");
+}
 let highStars = 0,
   tubeStars = 0;
 for (let i = 0; i < TR.courses.length; i++) {

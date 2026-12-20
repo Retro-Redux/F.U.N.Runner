@@ -16,6 +16,8 @@ const LOOKAHEAD = 1300;
 const HAZARD_AHEAD = 650; // u; how early it reacts to a tunnel hazard
 const HAZARD_ROOM = 0.8; // rad kept from the centre of a tunnel obstacle
 const GATE_AHEAD = 1300; // u; a gate is seen from further off than traffic
+const FORK_AHEAD = 1600; // u; how early it lines up for a fork's safer branch
+const FORK_SIDE = 0.5; // share of the road's half-width it aims for there
 const RS_BOT = 84; // the radius the craft rides at in a tunnel (TR.RS)
 const GATE_AIM = 0.6; // share of the room a gate leaves the craft that it aims within
 const HOLD_REACH = 0.95; // rad from the natural line that steering can hold
@@ -187,6 +189,16 @@ const pilot = (game, see, gain = 1) => {
       targetX =
         Math.abs(low - hazard.x) > Math.abs(high - hazard.x) ? low : high;
   }
+  // A fork in sight: be well over on the side of its safer branch by the
+  // split, whatever else it was after.
+  const fork = (game.track.forks || []).find(
+    (f) => f.z0 > p.z && f.z0 < p.z + FORK_AHEAD,
+  );
+  if (fork) {
+    const want = (fork.safe ? 1 : -1) * FORK_SIDE * half;
+    if (targetX === null || Math.sign(targetX) !== Math.sign(want))
+      targetX = want;
+  }
   if (targetX === null) return { control: 0, fire: true };
   // Stop short of the rails: a star near one can be taken from beside it.
   const reach = game.roadLimit(p.z) - 6;
@@ -296,6 +308,7 @@ export function runBot(
     stars: game.stars,
     starTotal: game.track.starTotal,
     target: game.track.target,
+    choice: game.track.choice, // the branch taken at each fork, if any
     hits,
     kills: game.kills,
     credits: game.mode === "service" ? game.reward.credits : 0,

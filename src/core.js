@@ -304,6 +304,15 @@ const TR = (() => {
     },
     // How the craft's body shows the steering. Drawn only: nothing that
     // decides a run reads it. Angles in rad.
+    // The sign over the road before a fork: a panel for each branch.
+    forkSign: {
+      lead: 700, // u before the split
+      top: 104, // u above the road
+      panel: 26, // u tall
+      readFrom: 60, // px of road half-width on screen before its words show
+      leftColor: "#f2c14e",
+      rightColor: "#7fd4c8",
+    },
     // The craft's drawn shape. Drawn only: collision uses track units.
     craft: {
       height: 0.7, // share of the modelled height: lower is a flatter craft
@@ -604,6 +613,9 @@ const TR = (() => {
       // Track is drawn up to `far` u from the camera, including parts of the
       // course out of order along it (a course that crosses over itself).
       far: 3400,
+      // u added to a fork branch's distance when ordering what is drawn, so
+      // where it overlaps the branch being driven it is drawn underneath.
+      branchBehind: 300,
       tubeSideFollow: 0.3,
       tubeLiftFollow: 0.3,
     },

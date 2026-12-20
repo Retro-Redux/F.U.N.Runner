@@ -267,16 +267,23 @@
       this.rect(20, 113, 340, 250, "#0c1726");
       for (let x = 20; x < 360; x += 20) this.line(x, 113, x, 363, "#1b3242");
       for (let y = 113; y < 363; y += 20) this.line(20, y, 360, y, "#1b3242");
-      // Seen from above, start at the bottom, fitted to the panel.
-      const pts = [];
-      for (let z = 0; z <= t.len; z += 120) {
-        const p = t.path(z);
-        pts.push({ z, x: p.x, y: -p.z });
-      }
-      const minX = Math.min(...pts.map((p) => p.x)),
-        maxX = Math.max(...pts.map((p) => p.x)),
-        minY = Math.min(...pts.map((p) => p.y)),
-        maxY = Math.max(...pts.map((p) => p.y)),
+      // Seen from above, start at the bottom, fitted to the panel. Every
+      // branch of every fork is part of the road's layout.
+      const trace = (u, from, to) => {
+        const out = [];
+        for (let z = from; z <= to; z += 120) {
+          const p = u.centre(z);
+          out.push({ x: p[0], y: -p[2] });
+        }
+        return out;
+      };
+      const pts = trace(t, 0, t.len),
+        branches = (t.alternates || []).map((a) => trace(a.track, a.z0, a.z1)),
+        every = [...pts, ...branches.flat()];
+      const minX = Math.min(...every.map((p) => p.x)),
+        maxX = Math.max(...every.map((p) => p.x)),
+        minY = Math.min(...every.map((p) => p.y)),
+        maxY = Math.max(...every.map((p) => p.y)),
         sc = Math.min(
           300 / Math.max(1, maxX - minX),
           220 / Math.max(1, maxY - minY),
@@ -286,8 +293,9 @@
         238 + (p.y - (minY + maxY) / 2) * sc,
       ];
       // The route only: one line for the road, nothing marked on it.
-      for (let i = 1; i < pts.length; i++)
-        this.line(...pos(pts[i - 1]), ...pos(pts[i]), "#9fc3cf", 4);
+      for (const run of [pts, ...branches])
+        for (let i = 1; i < run.length; i++)
+          this.line(...pos(run[i - 1]), ...pos(run[i]), "#9fc3cf", 4);
       this.text("TIME LIMIT", 383, 121, "#9db7c0", 1);
       this.text(t.time + " SEC", 383, 133, "#f2ebd3", 3);
       this.text("STAR TARGET", 383, 166, "#9db7c0", 1);
@@ -351,10 +359,8 @@
       this.service =
         game.mode === "service" ? TR.smooth(game.serviceT / 1.35) : 0;
       this.camZ = p.z - CAM.distance;
-      if (this.frames?.track !== t) {
-        this.frames = new Map();
-        this.frames.track = t;
-      }
+      this.trackFrames ??= new WeakMap();
+      this.drawTrack = null;
       this.cam = t.path(this.camZ);
       this.camPos = [this.cam.x, this.cam.y, this.cam.z];
       this.roll = game.camRoll * (1 - this.service);
@@ -402,11 +408,14 @@
     // 8 u grid and blended between grid points, since everything drawn asks
     // for it many times a frame.
     frameAt(z) {
+      const track = this.drawTrack || this.game.track;
+      let frames = this.trackFrames.get(track);
+      if (!frames) this.trackFrames.set(track, (frames = new Map()));
       const i = Math.floor(z / 8),
         u = z / 8 - i,
         grid = (k) => {
-          let q = this.frames.get(k);
-          if (!q) this.frames.set(k, (q = this.game.track.path(k * 8)));
+          let q = frames.get(k);
+          if (!q) frames.set(k, (q = track.path(k * 8)));
           return q;
         },
         a = grid(i),
@@ -837,9 +846,35 @@
             seen.has(Math.floor(o.z / step) * step)
           )
             items.push({ key: depth(o.z), o });
+      // The branches of a fork not being taken, while in view.
+      for (const alt of t.alternates || []) {
+        const u = alt.track,
+          ahead = (z) => this.inView(u.centre(z))[2];
+        for (let z = alt.z0; z < alt.z1; z += step) {
+          const near = ahead(z + step / 2);
+          // Drawn as if a little further off: where the branches still
+          // overlap, the road being driven (and the craft) stay on top.
+          if (near > 60 && near < CAM.far)
+            items.push({
+              key: ahead(Math.min(alt.z1, z + step)) + CAM.branchBehind,
+              slice: [z, Math.min(alt.z1, z + step)],
+              track: u,
+              outside: true,
+            });
+        }
+        for (const o of u.objects)
+          if (o.z >= alt.z0 && o.z < alt.z1 && o.kind !== "arch") {
+            const near = ahead(o.z);
+            if (near > 60 && near < CAM.far)
+              items.push({ key: near + CAM.branchBehind, o, track: u });
+          }
+      }
       items.sort((x, y) => y.key - x.key);
-      const cross = (z, seg) => t.roadCross(z, seg);
       for (const item of items) {
+        // Draw on the item's own route: the branch not taken has its own.
+        const t = item.track || game.track,
+          cross = (z, seg) => t.roadCross(z, seg);
+        this.drawTrack = item.track || null;
         if (item.o) {
           this.object(item.o, game);
           continue;
@@ -1039,6 +1074,7 @@
         }
 
       }
+      this.drawTrack = null;
       // Speed lines round the edge of the view: more and longer with speed.
       const L = FEEL.lines,
         rush = TR.clamp(
@@ -1103,8 +1139,10 @@
       } else this.hud(game);
     }
     object(o, game) {
-      const p = game.p,
-        th = game.track.theme;
+      // Objects on a fork branch not being taken stand on that branch.
+      const track = this.drawTrack || game.track,
+        p = game.p,
+        th = track.theme;
       const z = o.z,
         q = this.project(z, o.x || 0, o.y || 0);
       if (!q) return;
@@ -1329,7 +1367,7 @@
           if (o.env === "tube") ring(50, 99, "#cb924c", o.gapAngle, o.a);
           else {
             // Bars from each rail to the edge of the opening.
-            const gate = TR.gateOpening(game.track, o);
+            const gate = TR.gateOpening(track, o);
             for (const [a, b] of [
               [-gate.roadHalf, gate.centre - gate.half],
               [gate.centre + gate.half, gate.roadHalf],
@@ -1409,12 +1447,54 @@
         case "arch":
           ring(99, 109, th.rim);
           break;
+        case "forksign": {
+          // Over the road before a fork: a panel for each branch with an
+          // arrow and its word, on posts at the rails.
+          const w = track.segAt(z).w,
+            S = TR.TUNING.forkSign;
+          for (const a of [-w, w])
+            this.face(
+              [
+                [z, a - 4, R],
+                [z, a + 4, R],
+                [z, a + 4, R - S.top],
+                [z, a - 4, R - S.top],
+              ],
+              "#bac9c6",
+            );
+          for (const side of [-1, 1]) {
+            const a = side < 0 ? -w : 4,
+              b = side < 0 ? -4 : w;
+            this.face(
+              [
+                [z, a, R - S.top],
+                [z, b, R - S.top],
+                [z, b, R - S.top + S.panel],
+                [z, a, R - S.top + S.panel],
+              ],
+              side < 0 ? S.leftColor : S.rightColor,
+            );
+            const mid = this.project(z, side * w * 0.5, R - S.top + S.panel / 2);
+            if (mid && mid[2] * w > S.readFrom) {
+              const big = mid[2] * w > S.readFrom * 2.2 ? 2 : 1;
+              this.text(
+                (side < 0 ? "< " : "") + (side < 0 ? o.left : o.right) + (side > 0 ? " >" : ""),
+                mid[0],
+                mid[1] - 3 * big,
+                "#10202c",
+                big,
+                "center",
+              );
+            }
+          }
+          break;
+        }
         case "checkpoint":
         case "finish": {
           if (o.used) return;
-          const w = game.track.segAt(z).w,
+          const w = track.segAt(z).w,
             finish = o.kind === "finish";
-          if (game.track.segAt(z).type === "tube") {
+          if (track.segAt(z).type === "tube") {
             ring(96, 107, finish ? "#eeeece" : "#77c4bb");
             break;
           }

@@ -414,6 +414,7 @@
         events,
       };
     }
+    if (def.parts) return makeRoutes(def, index, endless, seed, ship);
     if (!endless)
       def = extend(def, legPlans[index], index === 1 || index === 3 ? 1.1 : 1);
     else {
@@ -425,6 +426,122 @@
         Math.min(1, 82000 / (n * len)),
       );
     }
+    return build(def, index, endless, seed, ship);
+  }
+  // Where a run of segments ends up, from a start heading straight ahead:
+  // [right, down, ahead, heading, pitch], integrated as the track is.
+  const reach = (list) => {
+    let x = 0,
+      y = 0,
+      z = 0,
+      heading = 0,
+      pitch = 0;
+    for (const s of list) {
+      const turn = s.turn ?? (s.b ?? 0) * 0.34,
+        rise = s.rise ?? (s.h ?? 0) * 0.25;
+      for (let at = 4; at < s.l; at += 8) {
+        const t = at / s.l,
+          ease = 3 * t * t - 2 * t * t * t,
+          h = heading + turn * ease,
+          p = pitch + rise * ease;
+        x += Math.sin(h) * Math.cos(p) * 8;
+        y += Math.sin(p) * 8;
+        z += Math.cos(h) * Math.cos(p) * 8;
+      }
+      heading += turn;
+      pitch += rise;
+    }
+    return [x, y, z, heading, pitch];
+  };
+  // A course written in parts: shared stretches ({segs, events}) and forks
+  // ({fork: {left, right, safe}}, each branch a {segs, events}). The two
+  // branches of a fork start together and must rejoin: the same turn and
+  // climb overall, and the same place sideways and in height. If one reaches
+  // less far ahead, it is lengthened by a straight to meet the other. Event
+  // positions are from the start of their part.
+  // One route is built for every combination of choices; each knows the
+  // others, its forks and the branches it did not take (`alternates`).
+  const REJOIN = 12; // u: how far apart two branches may end, sideways or in height
+  function makeRoutes(def, index, endless, seed, ship) {
+    const forks = def.parts.filter((p) => p.fork);
+    for (const { fork } of forks) {
+      if ([fork.left, fork.right].some((br) => br.segs[0].type !== "flat"))
+        throw new Error(def.name + ": a fork must split on the road");
+      const [a, b] = [fork.left, fork.right].map((br) => reach(br.segs));
+      if (
+        Math.abs(a[3] - b[3]) > 1e-9 ||
+        Math.abs(a[4] - b[4]) > 1e-9 ||
+        Math.abs(a[0] - b[0]) > REJOIN ||
+        Math.abs(a[1] - b[1]) > REJOIN
+      )
+        throw new Error(def.name + ": a fork's branches do not rejoin");
+      const short = a[2] < b[2] ? fork.left : fork.right,
+        more = Math.abs(a[2] - b[2]);
+      if (more > 1 && !short.padded) {
+        const last = short.segs.at(-1);
+        short.segs.push({ type: last.type, l: more, w: last.w, turn: 0, rise: 0 });
+        short.padded = true;
+      }
+    }
+    const routes = {};
+    for (let bits = 0; bits < 1 << forks.length; bits++) {
+      const choice = forks.map((_, k) => (bits >> k) & 1),
+        segs = [],
+        events = [],
+        marks = [];
+      let z = 0,
+        k = 0;
+      for (const part of def.parts) {
+        let piece = part;
+        if (part.fork) {
+          const side = choice[k++];
+          piece = side ? part.fork.right : part.fork.left;
+          marks.push({ z0: z, side, safe: part.fork.safe === "right" ? 1 : 0 });
+        }
+        segs.push(...piece.segs.map((s) => ({ ...s })));
+        for (const [kind, at, ...rest] of piece.events || [])
+          events.push([kind, at + z, ...rest]);
+        z += piece.segs.reduce((a, s) => a + s.l, 0);
+        if (part.fork) marks.at(-1).z1 = z;
+      }
+      const track = build({ ...def, segs, events }, index, endless, seed, ship);
+      // A sign before each split, naming its branches.
+      def.parts
+        .filter((p) => p.fork)
+        .forEach((p, n) =>
+          track.objects.push({
+            kind: "forksign",
+            z: marks[n].z0 - TUNING.forkSign.lead,
+            env: "flat",
+            left: p.fork.left.sign || "LEFT",
+            right: p.fork.right.sign || "RIGHT",
+          }),
+        );
+      track.objects.sort((a, b) => a.z - b.z);
+      track.choice = choice;
+      track.forks = marks;
+      routes[choice.join("")] = track;
+    }
+    const all = Object.values(routes);
+    const target = Math.min(...all.map((t) => t.target)),
+      gold = Math.min(...all.map((t) => t.goldStars));
+    for (const track of all) {
+      track.routes = routes;
+      track.target = target;
+      track.goldStars = gold;
+      track.route = (k, side) => {
+        const c = track.choice.slice();
+        c[k] = side;
+        return routes[c.join("")];
+      };
+      track.alternates = track.forks.map((f, k) => {
+        const other = track.route(k, 1 - f.side);
+        return { track: other, z0: f.z0, z1: other.forks[k].z1 };
+      });
+    }
+    return routes[forks.map(() => 0).join("")];
+  }
+  function build(def, index, endless, seed, ship) {
     // Each segment turns the track's heading by `turn` and its pitch by
     // `rise` (both true angles, in rad), eased in and out over its length.
     // Positive heading turns right; positive pitch runs down (y is down).

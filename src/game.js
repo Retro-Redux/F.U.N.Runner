@@ -113,6 +113,27 @@
     get weight() {
       return T.weight[this.ship.name];
     }
+    // At a fork's split the craft takes the branch on its side of the road
+    // (in a tunnel, the side of the tube it is on). Its run carries on along
+    // that route: what is behind stays as it was, what is ahead comes from
+    // the new route.
+    takeFork(from) {
+      const t = this.track,
+        p = this.p;
+      if (!t.forks) return;
+      t.forks.forEach((f, k) => {
+        if (!(from < f.z0 && p.z >= f.z0)) return;
+        const left = p.tube ? TR.angle(p.a, PI / 2) > 0 : p.x < 0,
+          side = left ? 0 : 1;
+        if (side === f.side) return;
+        const next = t.route(k, side);
+        this.track = next;
+        this.objects = [
+          ...this.objects.filter((o) => o.z < f.z0),
+          ...next.objects.filter((o) => o.z >= f.z0).map((o) => ({ ...o })),
+        ];
+      });
+    }
     loadTrack() {
       this.track = makeTrack(
         this.index,
@@ -1031,6 +1052,7 @@
       p.v += clamp(target - p.v, -T.speed.brake * dt, accel * dt);
       const old = p.z;
       p.z += p.v * dt;
+      this.takeFork(old);
       this.time -= dt;
       this.score += p.v * dt * 0.025;
       // Camera. In a tube, camRollFactor chooses between rolling with the
