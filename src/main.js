@@ -59,7 +59,7 @@
       return;
     }
     if (k === "Escape" || k === "KeyP") {
-      if (["play", "countdown", "paused"].includes(game.mode)) game.pause();
+      if (["play", "paused"].includes(game.mode)) game.pause();
       else if (["garage", "options", "sounds", "map"].includes(game.mode)) game.back();
       else if (game.mode === "retry" && k === "Escape") game.giveUp();
       return;
@@ -68,7 +68,6 @@
       if (["KeyX", "ShiftLeft", "ShiftRight"].includes(k)) game.shock();
       return;
     }
-    if (game.mode === "countdown") return;
     if (game.mode === "garage") {
       if (k === "ArrowLeft" || k === "KeyA") game.cycle(-1);
       else if (k === "ArrowRight" || k === "KeyD") game.cycle(1);
@@ -85,13 +84,13 @@
   addEventListener("blur", () => {
     held.clear();
     activePointer = false;
-    if (game.mode === "play" || game.mode === "countdown") game.pause();
+    if (game.mode === "play") game.pause();
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       held.clear();
       activePointer = false;
-      if (game.mode === "play" || game.mode === "countdown") game.pause();
+      if (game.mode === "play") game.pause();
     }
   });
   cv.addEventListener("pointermove", (e) => {
@@ -114,7 +113,7 @@
     // and fires. In menus a tap is a click.
     if (e.pointerType === "touch") {
       game.touch = true;
-      if (game.mode === "play" || game.mode === "countdown") {
+      if (game.mode === "play") {
         const T = TR.TUNING.input.touch;
         if (inBox([x, y], T.pause)) game.pause();
         else if (inBox([x, y], T.shock)) {
@@ -176,7 +175,7 @@
     ),
   );
   const pauseOrBack = () => {
-    if (["play", "countdown", "paused"].includes(game.mode)) game.pause();
+    if (["play", "paused"].includes(game.mode)) game.pause();
     else if (["garage", "options", "sounds", "map"].includes(game.mode)) game.back();
     else if (game.mode === "retry") game.giveUp();
   };
@@ -227,7 +226,7 @@
       else if (hit("right")) game.cycle(1);
       else if (hit("confirm")) game.confirmShip();
       else if (hit("back")) game.back();
-    } else if (game.mode !== "countdown") {
+    } else {
       if (hit("up")) game.move(-1);
       else if (hit("down")) game.move(1);
       else if (hit("left")) game.adjust(-1);

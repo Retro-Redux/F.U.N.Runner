@@ -117,9 +117,11 @@ def main():
         page.wait_for_timeout(100)
         assert mode() == "map"
 
-        # Launch and wait out the countdown.
+        # Launch: no countdown, the race starts at once.
         page.keyboard.press("Enter")
-        page.wait_for_timeout(3100)
+        page.wait_for_timeout(100)
+        assert mode() in ("play", "tip"), mode()
+        page.wait_for_timeout(3000)
         # The first star brings up its first-time banner: play waits until
         # it is put away, then goes on. The rest of this run has them off.
         assert mode() == "tip", mode()

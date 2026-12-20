@@ -698,7 +698,7 @@
       }
       faces.sort((a, b) => b.d - a.d);
       const L = TR.TUNING.look,
-        racing = game.mode === "play" || game.mode === "countdown";
+        racing = game.mode === "play";
       if (racing && p.boost > 0) {
         // Boosted: a glowing wireframe over a dark see-through body.
         const g = this.g;
@@ -2038,10 +2038,6 @@
           };
         box(T.shock, "SHOCK " + game.charges, game.charges > 0);
         box(T.pause, "II", false);
-      }
-      if (game.mode === "countdown") {
-        this.text(Math.ceil(game.count), 320, 153, "#172637", 9, "center");
-        this.text(Math.ceil(game.count), 318, 150, "#f4d475", 9, "center");
       }
     }
     // A first-time banner across the view: what the thing is, and what to

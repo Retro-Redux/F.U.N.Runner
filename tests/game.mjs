@@ -57,8 +57,21 @@ for (let ship = 0; ship < 3; ship++) {
   g.shipIndex = ship;
   g.newRun(false);
   g.launch();
-  for (let i = 0; i < 350; i++) g.update(TR.STEP);
-  check(g.mode === "play", "countdown");
+  // No countdown: the race and the clock start at once, from a standstill,
+  // and the craft is at cruise within TUNING.launch.seconds.
+  check(
+    g.mode === "play" && g.p.v === 0 && g.playClock === 0,
+    "a launch starts the race at once, from a standstill",
+  );
+  let upAt = null;
+  for (let i = 0; i < 350; i++) {
+    g.update(TR.STEP);
+    if (upAt === null && g.p.v >= g.stat.speed - 1e-6) upAt = g.playClock;
+  }
+  check(
+    upAt !== null && upAt <= TR.TUNING.launch.seconds + 0.01,
+    "vehicle " + ship + " reaches cruise within the launch time (" + upAt + " s)",
+  );
   let p = g.p;
   for (let i = 0; i < Math.ceil(90 / TR.STEP) && g.mode === "play"; i++) {
     const c = lineBot(g);
@@ -1565,7 +1578,6 @@ for (const [ship, up, label] of [
     g.mode = "map";
     for (let i = 0; i < menuSteps; i++) g.update(TR.STEP); // on the map screen
     g.launch();
-    while (g.mode === "countdown") g.update(TR.STEP);
     for (let i = 0; i < 120 * 22 && g.mode !== "retry"; i++) {
       if (i === 700) {
         g.pause();
@@ -2501,6 +2513,7 @@ check(
     g.kills = 3;
     g.time = 30.7;
     g.p.z = g.track.len - 1;
+    g.p.v = g.stat.speed; // at cruise, so one step crosses the line
     g.update(TR.STEP);
     return g;
   };
@@ -2602,6 +2615,7 @@ check(
   const miss = clearCourse(1);
   miss.stars = 0;
   miss.p.z = miss.track.len - 1;
+  miss.p.v = miss.stat.speed;
   miss.update(TR.STEP);
   check(
     !miss.tally.lines.some((l) => l.key === "target") &&

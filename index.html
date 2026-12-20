@@ -204,7 +204,12 @@ const TR = (() => {
   // Units: track units (u), seconds (s), radians (rad). Angles in the tunnel are
   // measured from the floor.
   const TUNING = {
-    startSpeed: 220, // u/s at launch
+    // No countdown: a launch starts the race and the clock at once, from a
+    // standstill. Until it first reaches cruise the craft gains at least
+    // cruise / `seconds` each second, so every craft is up to speed within
+    // `seconds` (quicker ones sooner), as in the reference's 0 to cruise in
+    // about 2 s.
+    launch: { seconds: 2 },
     // The speed readout: MPH per u/s. The Vector's cruise reads 672 and its
     // full boost 941, as the reference's 672 and 942.
     mph: 0.56,
@@ -1332,7 +1337,7 @@ const TR = (() => {
             Q(5500, 0.3),
             G(2800, 0.5),
             A(3400, 0.5, 8, -0.6),
-            D(6200, -0.3, 2),
+            D(5800, -0.3, 2),
             B(7600, 0),
             A(8600, 0, 8, 0.6),
             B(10000, 0.6),
@@ -1897,16 +1902,16 @@ const TR = (() => {
   // BEGIN LIMITS (written by `node tools/limits.mjs --write`; do not edit by hand)
   const LIMITS = {
     campaign: [
-      [59, 57, 64, 55, 58, 64],
-      [50, 48, 53, 46, 47, 50],
-      [70, 65, 75, 64, 69, 73],
+      [60, 57, 65, 55, 58, 64],
+      [50, 49, 54, 46, 47, 50],
+      [70, 66, 75, 64, 69, 73],
     ],
     endless: [
-      [57, 63, 52, 53, 58, 58, 59, 58, 57, 58, 55, 55],
-      [47, 51, 43, 44, 48, 49, 48, 48, 47, 47, 45, 45],
-      [68, 74, 62, 63, 69, 69, 69, 69, 67, 68, 65, 65],
+      [57, 63, 53, 54, 59, 58, 59, 59, 58, 58, 55, 55],
+      [47, 52, 43, 44, 48, 48, 48, 48, 47, 48, 45, 46],
+      [68, 75, 62, 63, 69, 69, 70, 69, 67, 69, 65, 65],
     ],
-    pace: [0.723, 0.594, 0.853],
+    pace: [0.726, 0.596, 0.856],
   };
   // END LIMITS
   // Endless sectors past the end of the table, or built from another seed,
@@ -3133,7 +3138,8 @@ const TR = (() => {
         vx: 0,
         h: 0,
         vh: 0,
-        v: T.startSpeed,
+        v: 0,
+        launching: true, // until first up to cruise speed
         armor: this.stat.armor,
         boost: 0,
         inv: 0,
@@ -3171,8 +3177,6 @@ const TR = (() => {
       this.camRoll = 0;
       this.camX = 0;
       this.camLift = 0;
-      this.count = 2.8;
-      this.prevCount = 3;
       this.savedScore = this.score;
       this.savedCredits = this.credits;
       this.savedCharges = this.charges || 0;
@@ -3194,10 +3198,8 @@ const TR = (() => {
       this.selection = 0;
     }
     launch() {
-      this.mode = "countdown";
-      this.count = 2.8;
-      this.prevCount = 3;
-      this.emit("count", "READY");
+      this.mode = "play";
+      this.say("GO!", "go");
     }
     restart() {
       this.score = this.savedScore;
@@ -3411,7 +3413,7 @@ const TR = (() => {
         this.resume();
         return;
       }
-      if (["play", "countdown"].includes(this.mode)) {
+      if (this.mode === "play") {
         this.beforePause = this.mode;
         this.mode = "paused";
         this.selection = 0;
@@ -4062,19 +4064,6 @@ const TR = (() => {
         }
         return;
       }
-      if (this.mode === "countdown") {
-        this.count -= dt;
-        const n = Math.ceil(this.count);
-        if (n > 0 && n !== this.prevCount) {
-          this.prevCount = n;
-          this.emit("count");
-        }
-        if (this.count <= 0) {
-          this.mode = "play";
-          this.say("GO!", "go");
-        }
-        return;
-      }
       if (this.mode === "retry") {
         const before = Math.ceil(this.retryT);
         this.retryT -= dt;
@@ -4290,6 +4279,10 @@ const TR = (() => {
       // speed from cruise in `ramp`; after an armoured crash it is held down
       // so that the climb back to cruise takes about `recovery` seconds.
       let accel = s.accel;
+      if (p.launching) {
+        if (p.v >= s.speed || p.crash > 0) p.launching = false;
+        else accel = Math.max(accel, s.speed / T.launch.seconds);
+      }
       if (boosted)
         accel = Math.max(accel, ((B.multiplier - 1) * s.speed) / B.ramp);
       else if (p.crash > 0) {
@@ -5992,7 +5985,7 @@ const TR = (() => {
       }
       faces.sort((a, b) => b.d - a.d);
       const L = TR.TUNING.look,
-        racing = game.mode === "play" || game.mode === "countdown";
+        racing = game.mode === "play";
       if (racing && p.boost > 0) {
         // Boosted: a glowing wireframe over a dark see-through body.
         const g = this.g;
@@ -7333,10 +7326,6 @@ const TR = (() => {
         box(T.shock, "SHOCK " + game.charges, game.charges > 0);
         box(T.pause, "II", false);
       }
-      if (game.mode === "countdown") {
-        this.text(Math.ceil(game.count), 320, 153, "#172637", 9, "center");
-        this.text(Math.ceil(game.count), 318, 150, "#f4d475", 9, "center");
-      }
     }
     // A first-time banner across the view: what the thing is, and what to
     // do about it. The world stays frozen behind it.
@@ -7706,7 +7695,7 @@ const TR = (() => {
       return;
     }
     if (k === "Escape" || k === "KeyP") {
-      if (["play", "countdown", "paused"].includes(game.mode)) game.pause();
+      if (["play", "paused"].includes(game.mode)) game.pause();
       else if (["garage", "options", "sounds", "map"].includes(game.mode)) game.back();
       else if (game.mode === "retry" && k === "Escape") game.giveUp();
       return;
@@ -7715,7 +7704,6 @@ const TR = (() => {
       if (["KeyX", "ShiftLeft", "ShiftRight"].includes(k)) game.shock();
       return;
     }
-    if (game.mode === "countdown") return;
     if (game.mode === "garage") {
       if (k === "ArrowLeft" || k === "KeyA") game.cycle(-1);
       else if (k === "ArrowRight" || k === "KeyD") game.cycle(1);
@@ -7732,13 +7720,13 @@ const TR = (() => {
   addEventListener("blur", () => {
     held.clear();
     activePointer = false;
-    if (game.mode === "play" || game.mode === "countdown") game.pause();
+    if (game.mode === "play") game.pause();
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       held.clear();
       activePointer = false;
-      if (game.mode === "play" || game.mode === "countdown") game.pause();
+      if (game.mode === "play") game.pause();
     }
   });
   cv.addEventListener("pointermove", (e) => {
@@ -7761,7 +7749,7 @@ const TR = (() => {
     // and fires. In menus a tap is a click.
     if (e.pointerType === "touch") {
       game.touch = true;
-      if (game.mode === "play" || game.mode === "countdown") {
+      if (game.mode === "play") {
         const T = TR.TUNING.input.touch;
         if (inBox([x, y], T.pause)) game.pause();
         else if (inBox([x, y], T.shock)) {
@@ -7823,7 +7811,7 @@ const TR = (() => {
     ),
   );
   const pauseOrBack = () => {
-    if (["play", "countdown", "paused"].includes(game.mode)) game.pause();
+    if (["play", "paused"].includes(game.mode)) game.pause();
     else if (["garage", "options", "sounds", "map"].includes(game.mode)) game.back();
     else if (game.mode === "retry") game.giveUp();
   };
@@ -7874,7 +7862,7 @@ const TR = (() => {
       else if (hit("right")) game.cycle(1);
       else if (hit("confirm")) game.confirmShip();
       else if (hit("back")) game.back();
-    } else if (game.mode !== "countdown") {
+    } else {
       if (hit("up")) game.move(-1);
       else if (hit("down")) game.move(1);
       else if (hit("left")) game.adjust(-1);

@@ -166,7 +166,8 @@
         vx: 0,
         h: 0,
         vh: 0,
-        v: T.startSpeed,
+        v: 0,
+        launching: true, // until first up to cruise speed
         armor: this.stat.armor,
         boost: 0,
         inv: 0,
@@ -204,8 +205,6 @@
       this.camRoll = 0;
       this.camX = 0;
       this.camLift = 0;
-      this.count = 2.8;
-      this.prevCount = 3;
       this.savedScore = this.score;
       this.savedCredits = this.credits;
       this.savedCharges = this.charges || 0;
@@ -227,10 +226,8 @@
       this.selection = 0;
     }
     launch() {
-      this.mode = "countdown";
-      this.count = 2.8;
-      this.prevCount = 3;
-      this.emit("count", "READY");
+      this.mode = "play";
+      this.say("GO!", "go");
     }
     restart() {
       this.score = this.savedScore;
@@ -444,7 +441,7 @@
         this.resume();
         return;
       }
-      if (["play", "countdown"].includes(this.mode)) {
+      if (this.mode === "play") {
         this.beforePause = this.mode;
         this.mode = "paused";
         this.selection = 0;
@@ -1095,19 +1092,6 @@
         }
         return;
       }
-      if (this.mode === "countdown") {
-        this.count -= dt;
-        const n = Math.ceil(this.count);
-        if (n > 0 && n !== this.prevCount) {
-          this.prevCount = n;
-          this.emit("count");
-        }
-        if (this.count <= 0) {
-          this.mode = "play";
-          this.say("GO!", "go");
-        }
-        return;
-      }
       if (this.mode === "retry") {
         const before = Math.ceil(this.retryT);
         this.retryT -= dt;
@@ -1323,6 +1307,10 @@
       // speed from cruise in `ramp`; after an armoured crash it is held down
       // so that the climb back to cruise takes about `recovery` seconds.
       let accel = s.accel;
+      if (p.launching) {
+        if (p.v >= s.speed || p.crash > 0) p.launching = false;
+        else accel = Math.max(accel, s.speed / T.launch.seconds);
+      }
       if (boosted)
         accel = Math.max(accel, ((B.multiplier - 1) * s.speed) / B.ramp);
       else if (p.crash > 0) {
