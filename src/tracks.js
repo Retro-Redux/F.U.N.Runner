@@ -67,7 +67,12 @@
   // positions in units, with the road's half-width at the gate.
   TR.gateOpening = (track, o) => {
     if (o.env === "tube")
-      return { tube: true, centre: TR.angle(o.a, PI / 2), half: o.gapAngle };
+      return {
+        tube: true,
+        centre: TR.angle(o.a, PI / 2),
+        half: o.gapAngle,
+        rs: track.rs ? track.rs(o.z) : RS,
+      };
     const w = track.roadProfile(o.z).w;
     return {
       tube: false,
@@ -81,7 +86,10 @@
   // radius.gateForgiveness. Same units as the opening.
   TR.gateRoom = (opening, halfWidth) => {
     const body = Math.max(0, halfWidth - TUNING.radius.gateForgiveness);
-    return Math.max(0, opening.half - (opening.tube ? body / RS : body));
+    return Math.max(
+      0,
+      opening.half - (opening.tube ? body / (opening.rs ?? RS) : body),
+    );
   };
   // Does a craft with its centre at `at` (angle from the floor, or sideways
   // position) pass through?
@@ -127,6 +135,9 @@
     rise: -climb * DEG,
     ...more,
   });
+  // A narrow stretch of tunnel (TUNING.tunnel.narrow).
+  const narrow = (l, turn = 0, climb = 0, more = {}) =>
+    tube(l, turn, climb, { narrow: true, ...more });
   const hill = (make, l, deg, more) => [
     make(l / 4, 0, deg, more),
     make(l / 2, 0, -2 * deg, more),
@@ -374,7 +385,7 @@
           segs: [
             road(2800, 36),
             tube(1500, 0, -11),
-            tube(3000, -108, 22),
+            narrow(3000, -108, 22),
             tube(1500, 0, -11),
             road(3500, 72, 0, { w: 115 }),
             tube(5100, 99),
@@ -648,7 +659,7 @@
             ...climb(tube, 5800, 11, 70),
             road(3200, -50),
             tube(1500, 0, -11),
-            tube(3400, -75, 22),
+            narrow(3400, -75, 22),
             tube(1500, 0, -11),
             road(3200),
           ],
@@ -802,11 +813,11 @@
       [70, 65, 70, 64, 69, 70],
     ],
     endless: [
-      [57, 63, 52, 52, 57, 57, 59, 57, 57, 56, 53, 54],
-      [47, 51, 43, 43, 47, 47, 48, 47, 47, 46, 44, 44],
-      [68, 74, 62, 62, 68, 68, 69, 68, 67, 67, 63, 63],
+      [57, 63, 52, 53, 58, 58, 59, 58, 57, 58, 55, 55],
+      [47, 51, 43, 44, 48, 49, 48, 48, 47, 47, 45, 45],
+      [68, 74, 62, 63, 69, 69, 69, 69, 67, 68, 65, 65],
     ],
-    pace: [0.71, 0.583, 0.84],
+    pace: [0.723, 0.594, 0.853],
   };
   // END LIMITS
   // Endless sectors past the end of the table, or built from another seed,
@@ -831,11 +842,20 @@
           l = 4200 + Math.floor(random() * 1600),
           bend = (0.55 + random() * 0.7) * (i % 2 ? 1 : -1),
           lane = (random() > 0.5 ? 1 : -1) * (0.3 + random() * 0.35);
-        segs.push(tube ? T(l, bend, 0.2) : F(l, bend, -0.15, 130));
+        // From the fourth sector on, the middle of the second tunnel is
+        // narrow, with drones in it in place of a gate.
+        const narrowed = tube && i === 2 && difficulty >= 3;
+        if (narrowed)
+          segs.push(
+            T(l * 0.3, bend * 0.3, 0.06),
+            { ...T(l * 0.45, bend * 0.45, 0.09), narrow: true },
+            T(l * 0.25, bend * 0.25, 0.05),
+          );
+        else segs.push(tube ? T(l, bend, 0.2) : F(l, bend, -0.15, 130));
         events.push(
           A(z + 300, 0, 8, lane),
           B(z + 1500, lane),
-          difficulty > 1 ? G(z + 2350, lane) : D(z + 2350, lane, 2),
+          difficulty > 1 && !narrowed ? G(z + 2350, lane) : D(z + 2350, lane, 2),
           A(z + 2800, lane, 8, -lane),
         );
         if (tube) events.push(O(z + l - 450, 0.7, "armored"));
@@ -1154,6 +1174,22 @@
     // Bend strength at z, -1..1. Positive is a right-hand bend.
     track.bendAt = (z) =>
       clamp(track.path(z).bend * TUNING.tunnel.bendScale, -1, 1);
+    // The tunnel's radius at z as a share of R: under 1 in a narrow tunnel.
+    // `rs(z)` is the radius the craft and everything in the tube ride at.
+    {
+      const N = TUNING.tunnel.narrow;
+      for (const [i, s] of segs.entries())
+        if (s.narrow && (segs[i - 1]?.type !== "tube" || segs[i + 1]?.type !== "tube"))
+          throw new Error("a narrow tunnel must lie between tube segments");
+      track.narrowAt = (z, s = track.segAt(z)) => {
+        if (!s.narrow || z < s.z0 || z > s.z1) return 1;
+        const i = segs.indexOf(s),
+          inFrom = segs[i - 1].narrow ? N.taper : z - s.z0,
+          outTo = segs[i + 1].narrow ? N.taper : s.z1 - z;
+        return lerp(1, N.share, TR.smooth(Math.min(inFrom, outTo) / N.taper));
+      };
+      track.rs = (z) => RS * track.narrowAt(z);
+    }
     // The exit funnel: the most a craft may be from the floor (rad) at z. PI
     // (no limit) except over the last stretch of a tunnel that opens onto a
     // road, where guide walls close in to endAngle at the mouth.
@@ -1166,12 +1202,12 @@
       return lerp(F.endAngle, PI, TR.smooth(Math.max(0, d) / F.length));
     };
     // Whether an obstacle of this kind may be put at z: gates need the whole
-    // tube, so none goes in a funnel; anything else only where the walls
-    // still leave room to pass it.
+    // tube, so none goes in a funnel or a narrow tunnel; anything else only
+    // where the walls still leave room to pass it.
     const roomFor = (kind, z) => {
       const wall = track.funnelAt(z);
       return kind === "gate"
-        ? wall === PI
+        ? wall === PI && track.narrowAt(z) === 1
         : wall >= TUNING.tunnel.exitFunnel.passAngle;
     };
     // The natural line: the angle from the floor (rad, positive up the left
@@ -1244,11 +1280,11 @@
       }
       let x =
           seg.type === "tube"
-            ? RS * Math.cos(a)
+            ? track.rs(z) * Math.cos(a)
             : lane * (track.roadProfile(z).w - 16),
         y =
           seg.type === "tube"
-            ? RS * Math.sin(a)
+            ? track.rs(z) * Math.sin(a)
             : track.roadSurface(z, x) - (R - RS);
       const o = { kind, z, lane, a, x, y, env: seg.type, ...props };
       track.objects.push(o);
@@ -1512,8 +1548,8 @@
             -wall,
             wall,
           );
-        o.x = RS * Math.cos(o.a);
-        o.y = RS * Math.sin(o.a);
+        o.x = track.rs(o.z) * Math.cos(o.a);
+        o.y = track.rs(o.z) * Math.sin(o.a);
       } else {
         o.x = o.lane * (track.roadProfile(o.z).w - 16);
         o.y = track.roadSurface(o.z, o.x) - (R - RS);
@@ -1670,7 +1706,7 @@
         if (o.kind === "gate") return off <= o.room + 1e-9;
         const clear =
           (reachOf[o.kind] ?? TUNING.radius.block) + K.starHazardGap;
-        return 2 * RS * Math.sin(Math.min(off, PI) / 2) >= clear - 1e-9;
+        return 2 * track.rs(z) * Math.sin(Math.min(off, PI) / 2) >= clear - 1e-9;
       });
     const safeAngle = track.safeAngle;
     // The angles the weakest-steering vehicle can hold at z, less the margin.
@@ -1769,6 +1805,13 @@
     const G = TUNING.signs,
       signs = (def.splits || []).map((z) => z - TUNING.forkSign.lead),
       peak = (s) => ((s.turn * 1.5) / s.l) * TUNING.tunnel.bendScale;
+    // A sign before each narrow tunnel, its chevrons pointing inward.
+    for (const [i, s] of segs.entries())
+      if (s.narrow && !segs[i - 1].narrow) {
+        const z = s.z0 - G.lead;
+        signs.push(z);
+        track.objects.push({ kind: "narrowsign", z, env: track.segAt(z).type });
+      }
     for (let i = 0; i < segs.length; i++) {
       const s = segs[i],
         prev = segs[i - 1];

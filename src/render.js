@@ -569,8 +569,9 @@
             z = p.z + (iz - 3) * 9;
           const q = (zz, xx) => {
             if (p.tube) {
-              const a = p.a - xx / R;
-              return [zz, (R - 1) * Math.cos(a), (R - 1) * Math.sin(a)];
+              const r = t.rs(zz) + R - RS - 1,
+                a = p.a - xx / r;
+              return [zz, r * Math.cos(a), r * Math.sin(a)];
             }
             const X = p.x + xx;
             return [zz, X, t.roadSurface(zz, X) - 1];
@@ -859,8 +860,12 @@
       }
       this.poly(points, col, true);
     }
+    // A point on a circle round the tunnel's axis at z, at radius r as it
+    // would be in a full-size tunnel: drawn closer in a narrow one.
     ring(z, r, a) {
-      return [z, r * Math.cos(a), r * Math.sin(a)];
+      const t = this.drawTrack || this.game?.track,
+        k = t?.narrowAt ? t.narrowAt(z) : 1;
+      return [z, r * k * Math.cos(a), r * k * Math.sin(a)];
     }
     mix(c, d, f) {
       const key = c + d + Math.round(f * 12);
@@ -1567,6 +1572,7 @@
           break;
         }
         case "bendsign":
+        case "narrowsign":
         case "stationsign": {
           const G = TR.TUNING.signs;
           if (o.env === "tube") {
@@ -1587,10 +1593,20 @@
             const span = (2 * G.tubeSpan) / (G.chevrons + 1),
               rm = (r0 + r1) / 2;
             for (let c = 0; c < G.chevrons; c++) {
+              // A narrowing: the outer chevrons point in, toward the middle.
+              const dir =
+                o.kind === "narrowsign"
+                  ? c < (G.chevrons - 1) / 2
+                    ? 1
+                    : c > (G.chevrons - 1) / 2
+                      ? -1
+                      : 0
+                  : o.dir;
+              if (!dir) continue;
               const a = top - G.tubeSpan + span * (c + 0.75),
-                d = o.dir * span * 0.45,
+                d = dir * span * 0.45,
                 t = span * 0.18,
-                [p0, p1] = o.dir > 0 ? [a, a] : [a + span * 0.45, a + span * 0.45];
+                [p0, p1] = dir > 0 ? [a, a] : [a + span * 0.45, a + span * 0.45];
               this.face(
                 [
                   this.ring(z, r0 - 3, p0),
@@ -1639,10 +1655,15 @@
           }
           const step = (2 * half) / G.chevrons;
           for (let c = 0; c < G.chevrons; c++) {
+            const dir =
+              o.kind === "narrowsign"
+                ? Math.sign((G.chevrons - 1) / 2 - c)
+                : o.dir;
+            if (!dir) continue;
             const x0 = -half + step * (c + 0.25),
-              d = o.dir * step * 0.4,
+              d = dir * step * 0.4,
               t = step * 0.16,
-              base = o.dir > 0 ? x0 : x0 + step * 0.4;
+              base = dir > 0 ? x0 : x0 + step * 0.4;
             this.face(
               [
                 [z, base, yTop + 3],

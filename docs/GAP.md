@@ -14,7 +14,7 @@ Ordered with the biggest gameplay difference first. "Original" claims are source
 | 8 | 23 levels of 35–90 s, three of them challenges plus a distance finale. | 6 courses plus endless sectors; no challenge levels. | `src/tracks.js` |  |
 | 9 | Routes fork and rejoin on several levels. | A single path only. | `src/tracks.js`, `src/render.js` | 18f46e9 (forks), 9db834c (courses) |
 | 10 | Construction stretches slow you; open roofs, ramps and warning signs mark them. | No construction section type. | `src/tracks.js`, `src/render.js` |  |
-| 11 | Narrow tunnels are a distinct section type. | One tunnel radius; only the flats vary in width. | `src/core.js`, `src/tracks.js` |  |
+| 11 | Narrow tunnels are a distinct section type. | One tunnel radius; only the flats vary in width. | `src/core.js`, `src/tracks.js` | see commit "Narrow tunnels" (courses 3 and 6, endless from sector 4; `TUNING.tunnel.narrow`) |
 | 12 | Vehicles move along the track, some armoured and indestructible, and flying attackers appear to shoot. | Static blocks and barrier gates, drones that only bob, and no enemy fire. | `src/tracks.js`, `src/game.js` | 54cc5f5 |
 | 13 | Boost pads chain for rising points (200, 400, 600 and up), and the craft turns wireframe. | Flat 100 points; no chain and no wireframe (boosted ramming already works). | `src/game.js`, `src/render.js` | a044930 (chain scoring), b68a310 (wireframe) |
 | 14 | Counted shields: pieces fall off, survivors pay a doubling bonus. | Hull bar; at zero you lose 3 s and get 35% back. | `src/game.js` |  |
@@ -22,7 +22,7 @@ Ordered with the biggest gameplay difference first. "Original" claims are source
 | 16 | Time-out offers a counted-down continue on the same level. Challenge levels end at zero as a normal finish. | Game-over menu with retry or quit; time-out always fails. | `src/game.js`, `src/render.js` | bdff82a (retry offer; no challenge levels yet) |
 | 17 | Start choice of level 1, 6 or 11 with a bonus for starting higher. | Campaign always starts at course 1. | `src/game.js`, `src/render.js` |  |
 | 18 | No start countdown; 0 to cruise in about 2 s. | 2.8 s countdown, then starts already moving. | `src/game.js` |  |
-| 19 | Shockwave markers appear on many levels; the wave is a stack of coloured rings. | Pickups on two courses only; the wave is a single thin ring. | `src/tracks.js`, `src/render.js` | this commit (pickups on every course and sector; a stack of four rings) |
+| 19 | Shockwave markers appear on many levels; the wave is a stack of coloured rings. | Pickups on two courses only; the wave is a single thin ring. | `src/tracks.js`, `src/render.js` | fa30664 (pickups on every course and sector; a stack of four rings) |
 | 20 | Ramps give about 1.4 s of air and the camera climbs high above the road. | Similar airtime, much smaller camera lift. | `src/game.js`, `src/render.js` |  |
 | 21 | Cruise reads 672 MPH, boost 942. | Vector reads about 768 and 1267. | `src/core.js`, `src/render.js` |  |
 | 22 | HUD is one bottom strip with your and best boosts, kills and stars, and best time. | Top and bottom bars with hull, chain and progress; no bests per level. | `src/render.js` |  |

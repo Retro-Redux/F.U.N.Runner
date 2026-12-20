@@ -609,8 +609,8 @@
         arrive = Math.max(0, o.z - p.z) / Math.max(300, p.v);
       o.a = at(since);
       o.toA = at(since + arrive);
-      o.x = RS * Math.cos(o.a);
-      o.y = RS * Math.sin(o.a);
+      o.x = t.rs(o.z) * Math.cos(o.a);
+      o.y = t.rs(o.z) * Math.sin(o.a);
     }
     // A flying attacker: once the craft is near it runs ahead over the road,
     // swaying, and fires along the road at where the craft is. It leaves at
@@ -1122,8 +1122,8 @@
               this.shake = Math.max(this.shake, 2);
               this.burst(
                 p.z,
-                RS * Math.cos(p.a) - side * 10,
-                RS * Math.sin(p.a),
+                t.rs(p.z) * Math.cos(p.a) - side * 10,
+                t.rs(p.z) * Math.sin(p.a),
                 "#ffd27a",
                 10,
               );
@@ -1132,8 +1132,8 @@
           }
           p.funnelHit = true;
         } else p.funnelHit = false;
-        p.sx = RS * Math.cos(p.a);
-        p.sy = RS * Math.sin(p.a);
+        p.sx = t.rs(p.z) * Math.cos(p.a);
+        p.sy = t.rs(p.z) * Math.sin(p.a);
       } else {
         p.vx +=
           turn *
@@ -1251,7 +1251,7 @@
       this.camLift = lerp(
         this.camLift,
         p.tube
-          ? (1 - roll) * (RS - p.sy) * T.camera.tubeLiftFollow
+          ? (1 - roll) * (this.track.rs(p.z) - p.sy) * T.camera.tubeLiftFollow
           : p.h * T.camera.liftFollow,
         1 - Math.exp(-dt * T.camera.liftRate),
       );

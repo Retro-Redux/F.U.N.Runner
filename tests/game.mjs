@@ -3509,7 +3509,8 @@ for (let i = 0; i < TR.courses.length + 3; i++) {
           z < G.start ||
           signs.some((o) => o.z === z) ||
           zs.some((y) => y !== z && Math.abs(y - z) < G.spacing) ||
-          of("forksign").some((o) => Math.abs(o.z - z) < G.spacing)
+          of("forksign").some((o) => Math.abs(o.z - z) < G.spacing) ||
+          of("narrowsign").some((o) => Math.abs(o.z - z) < G.spacing)
         );
       }),
       `${name}: every strong bend has a sign unless one stands close by`,
@@ -3537,7 +3538,7 @@ for (let i = 0; i < TR.courses.length + 3; i++) {
     g.time = 99;
     g.objects = keep
       ? g.track.objects.filter((o) =>
-          ["arch", "rib", "door", "bendsign", "stationsign"].includes(o.kind),
+          ["arch", "rib", "door", "bendsign", "narrowsign", "stationsign"].includes(o.kind),
         )
       : [];
     g.p.z = 1000;
@@ -3583,6 +3584,104 @@ for (let i = 0; i < TR.courses.length + 3; i++) {
   check(
     S.rings.every((_, n) => seen.includes(front - n * S.ringGap)),
     `the shockwave is drawn as ${S.rings.length} rings, ${S.ringGap} u apart, from its front back`,
+  );
+}
+// Narrow tunnels: tube segments that close to a share of the radius,
+// easing in and out, with the craft and everything in them riding closer
+// to the axis at full size.
+{
+  const N = TR.TUNING.tunnel.narrow;
+  const tracks = [
+    ...[0, 1, 2, 3, 4, 5].map((i) => [`course ${i + 1}`, TR.makeTrack(i)]),
+    ...[0, 2, 3, 6, 11].map((i) => [`sector ${i + 1}`, TR.makeTrack(i, true)]),
+  ];
+  for (const [name, t] of tracks) {
+    const narrow = t.segs.filter((s) => s.narrow);
+    check(
+      narrow.every((s) => {
+        const i = t.segs.indexOf(s);
+        return t.segs[i - 1].type === "tube" && t.segs[i + 1].type === "tube";
+      }),
+      `${name}: every narrow tunnel lies between tube segments`,
+    );
+    let ok = true,
+      last = t.narrowAt(0);
+    for (let z = 0; z < t.len; z += 25) {
+      const k = t.narrowAt(z),
+        s = t.segAt(z);
+      if (!s.narrow && k !== 1) ok = false;
+      if (k < N.share - 1e-9 || k > 1) ok = false;
+      if (Math.abs(k - last) > 0.05) ok = false;
+      last = k;
+    }
+    check(ok, `${name}: the tunnel narrows smoothly, and only in narrow segments`);
+    check(
+      narrow.every(
+        (s) =>
+          t.narrowAt(s.z0) === 1 &&
+          Math.abs(t.narrowAt((s.z0 + s.z1) / 2) - N.share) < 1e-9,
+      ),
+      `${name}: a narrow tunnel eases in from full size to ${N.share} of it`,
+    );
+    check(
+      t.objects
+        .filter((o) => o.kind === "gate")
+        .every((o) => t.narrowAt(o.z) === 1),
+      `${name}: no gate in a narrow tunnel`,
+    );
+    check(
+      t.objects
+        .filter((o) => o.env === "tube" && o.x !== undefined && t.segAt(o.z).narrow)
+        .every(
+          (o) => Math.abs(Math.hypot(o.x, o.y) - t.rs(o.z)) < 1e-6,
+        ),
+      `${name}: things in a narrow tunnel ride at its radius`,
+    );
+  }
+  for (const [name, t] of tracks)
+    check(
+      t.segs
+        .filter((s, i) => s.narrow && !t.segs[i - 1].narrow)
+        .every((s) =>
+          t.objects.some(
+            (o) => o.kind === "narrowsign" && o.z === s.z0 - TR.TUNING.signs.lead,
+          ),
+        ),
+      `${name}: a sign before every narrow tunnel`,
+    );
+  check(
+    TR.makeTrack(2).segs.some((s) => s.narrow) &&
+      TR.makeTrack(5).segs.some((s) => s.narrow) &&
+      TR.makeTrack(3, true).segs.some((s) => s.narrow) &&
+      !TR.makeTrack(2, true).segs.some((s) => s.narrow),
+    "narrow tunnels on courses 3 and 6 and from the fourth endless sector",
+  );
+  // The craft rides at the narrow radius, and the walls are drawn there.
+  const g = clearCourse(2),
+    s = g.track.segs.find((q) => q.narrow),
+    mid = (s.z0 + s.z1) / 2;
+  g.time = 99;
+  g.p.z = mid - 300;
+  g.p.tube = true;
+  g.p.a = Math.PI / 2;
+  for (let i = 0; i < 30; i++) g.update(TR.STEP, 0.5);
+  check(
+    Math.abs(Math.hypot(g.p.sx, g.p.sy) - g.track.rs(g.p.z)) < 1e-6 &&
+      g.track.rs(g.p.z) < TR.RS,
+    "in a narrow tunnel the craft rides closer to the axis",
+  );
+  const view = new TR.Renderer({ getContext: () => ({}) });
+  view.setCamera(g);
+  check(
+    Math.abs(Math.hypot(...view.ring(mid, TR.R, 1).slice(1)) - TR.R * N.share) < 1e-6,
+    "a narrow tunnel's walls are drawn at its radius",
+  );
+  // Less room round the tube: the same gate opening leaves less room.
+  const wide = { tube: true, centre: 0, half: 0.68, rs: TR.RS },
+    tight = { ...wide, rs: TR.RS * N.share };
+  check(
+    TR.gateRoom(tight, 30) < TR.gateRoom(wide, 30),
+    "the same opening leaves less room in a narrow tunnel",
   );
 }
 console.log(`${count} checks passed`);

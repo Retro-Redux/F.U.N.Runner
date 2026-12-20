@@ -251,6 +251,12 @@ const TR = (() => {
       // hands-off craft settles here in a tight bend. Steering can go beyond.
       naturalMaxAngle: 1.45,
       maxSpin: 14, // rad/s cap on angular speed
+      // Narrow tunnels: a tube segment marked `narrow` closes to `share` of
+      // the tunnel's radius, easing in and out over `taper` u at each end.
+      // The craft and everything in it keep their size, so there is less
+      // room round the tube to pass things. A narrow segment always lies
+      // between ordinary tube segments.
+      narrow: { share: 0.7, taper: 700 },
       entrySpin: 0.55, // share of sideways road speed kept on entering a tube
       entryMinY: 6,
       // Tunnel objects are placed relative to the natural line (where a
