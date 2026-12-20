@@ -24,8 +24,8 @@ Ordered with the biggest gameplay difference first. "Original" claims are source
 | 18 | No start countdown; 0 to cruise in about 2 s. | 2.8 s countdown, then starts already moving. | `src/game.js` |  |
 | 19 | Shockwave markers appear on many levels; the wave is a stack of coloured rings. | Pickups on two courses only; the wave is a single thin ring. | `src/tracks.js`, `src/render.js` | fa30664 (pickups on every course and sector; a stack of four rings) |
 | 20 | Ramps give about 1.4 s of air and the camera climbs high above the road. | Similar airtime, much smaller camera lift. | `src/game.js`, `src/render.js` |  |
-| 21 | Cruise reads 672 MPH, boost 942. | Vector reads about 768 and 1267. | `src/core.js`, `src/render.js` | see commit "Speed readout" (`TUNING.mph` 0.56: Vector 672 and 941) |
-| 22 | HUD is one bottom strip with your and best boosts, kills and stars, and best time. | Top and bottom bars with hull, chain and progress; no bests per level. | `src/render.js` |  |
+| 21 | Cruise reads 672 MPH, boost 942. | Vector reads about 768 and 1267. | `src/core.js`, `src/render.js` | 603b569 (`TUNING.mph` 0.56: Vector 672 and 941) |
+| 22 | HUD is one bottom strip with your and best boosts, kills and stars, and best time. | Top and bottom bars with hull, chain and progress; no bests per level. | `src/render.js` | see commit "Bests per course" (on the map screen, not the HUD; the two bars stay) |
 | 23 | Station sequence drains remaining time into score on screen. | Time bonus is added at once into the service panel. | `src/game.js`, `src/render.js` | 2626636 (as credits; see note) |
 | 24 | Map screen advances by itself, with a five-colour key and a count of levels to the next challenge. | Launch button, two road colours. | `src/render.js` | 664e9f1 (road only); the map counts the stages to the next challenge (c23814c); still a launch button |
 | 25 | Craft flashes yellow when time is nearly out. | Only the clock turns red. | `src/render.js` | b68a310 |

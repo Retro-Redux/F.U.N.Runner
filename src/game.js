@@ -37,6 +37,8 @@
       // First-time banners, and the kinds already explained.
       this.tips = TR.safeRead("tr2-tips", true);
       this.tipsSeen = TR.safeRead("tr2-tips-seen", []);
+      // Bests on each campaign course and challenge stage.
+      this.bests = TR.safeRead("tr2-bests", {});
       this.tip = null;
       // The stick's deadzone, kept inside its allowed range.
       this.deadzone = TR.clamp(
@@ -191,6 +193,7 @@
       this.chain = 0;
       this.kills = 0;
       this.boosts = 0;
+      this.bestChain = 0;
       this.shocks = 0;
       this.shockT = 0;
       this.shockShow = 0;
@@ -872,9 +875,38 @@
       };
       this.score += bonus;
       this.credits += pay.total;
+      this.keepBests();
       this.save();
       this.emit("finish", "COURSE COMPLETE");
       this.selection = 0;
+    }
+    // The key bests are kept under for this track: none in endless play.
+    bestKey() {
+      if (this.endless) return null;
+      return this.track.challenge !== undefined
+        ? "challenge" + this.track.challenge
+        : "course" + this.index;
+    }
+    bestsHere() {
+      const key = this.bestKey();
+      return key ? this.bests[key] || null : null;
+    }
+    // Each best is kept on its own: most stars, most kills, the longest
+    // boost chain, the most time left.
+    keepBests() {
+      const key = this.bestKey();
+      if (!key) return;
+      const was = this.bests[key] || {},
+        now = {
+          stars: this.stars,
+          kills: this.kills,
+          chain: this.bestChain || 0,
+          time: Math.floor(this.time * 10) / 10,
+        },
+        best = {};
+      for (const k in now) best[k] = Math.max(was[k] ?? 0, now[k]);
+      this.bests = { ...this.bests, [key]: best };
+      TR.safeWrite("tr2-bests", this.bests);
     }
     // Credits for the run as it stands, line by line. Every line is
     // count x rate = credits, so a display can show the working.
@@ -1416,6 +1448,7 @@
               // Start the hold again, and count the pad in the chain.
               p.boost = this.boostTime;
               p.boostChain = (p.boostChain || 0) + 1;
+              this.bestChain = Math.max(this.bestChain || 0, p.boostChain);
               this.boosts++;
               this.score += T.boost.padScore * p.boostChain;
               this.popupAtCraft(T.boost.padScore * p.boostChain);

@@ -3967,4 +3967,60 @@ for (let i = 0; i < TR.courses.length + 3; i++) {
     "the Vector reads 672 MPH at cruise and about 942 boosted",
   );
 }
+// Bests: each campaign course and challenge keeps its most stars, kills,
+// longest boost chain and most time left, each on its own; the map shows
+// them. None in endless play.
+{
+  delete stored["tr2-bests"];
+  const run = (setup) => {
+    const g = clearCourse(1);
+    setup(g);
+    g.finish();
+    return g;
+  };
+  run((g) => Object.assign(g, { stars: 20, kills: 5, bestChain: 3, time: 4.26 }));
+  const g = run((g) => Object.assign(g, { stars: 25, kills: 2, bestChain: 1, time: 2 }));
+  check(
+    JSON.stringify(new TR.Game().bests.course1) ===
+      JSON.stringify({ stars: 25, kills: 5, chain: 3, time: 4.2 }),
+    "each best is kept on its own, and saved",
+  );
+  check(g.bestsHere().stars === 25, "the bests of the course being flown");
+  const e = new TR.Game();
+  e.newRun(true);
+  e.mode = "play";
+  e.finish();
+  check(
+    e.bestKey() === null && !Object.keys(e.bests).some((k) => k !== "course1"),
+    "endless play keeps no bests",
+  );
+  const labels = [];
+  const any = new Proxy(function () {}, {
+    get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : any),
+    apply: () => any,
+    set: () => true,
+  });
+  const r = new TR.Renderer({ getContext: () => any });
+  const text = r.text;
+  r.text = function (str, ...rest) {
+    labels.push(String(str));
+    return text.call(this, str, ...rest);
+  };
+  g.mode = "map";
+  r.render(g);
+  check(
+    labels.includes("STARS 25  KILLS 5") && labels.includes("BOOST X3  TIME 4.2"),
+    "the map shows the course's bests",
+  );
+  // A boost chain counts toward the best as pads are taken.
+  const b = clearCourse(1);
+  const pad = b.track.objects.find((o) => o.kind === "boost" && o.env === "flat");
+  b.objects = [{ ...pad }];
+  b.p.z = pad.z - 30;
+  b.p.x = b.p.sx = pad.x;
+  b.time = 50;
+  for (let i = 0; i < 30; i++) b.update(TR.STEP, 0);
+  check(b.bestChain === 1, "a pad taken counts toward the best boost chain");
+  delete stored["tr2-bests"];
+}
 console.log(`${count} checks passed`);

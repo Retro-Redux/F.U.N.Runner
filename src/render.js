@@ -342,6 +342,25 @@
       if (t.goldStars > t.target)
         this.text("GOLD NEEDS " + t.goldStars, 383, 198, "#9db7c0", 1);
       this.text("SHOCKWAVES " + game.charges, 383, 210, "#b8d7d3", 2);
+      // Bests on this course, once it has been finished.
+      const best = game.bestsHere();
+      if (best) {
+        this.text("YOUR BEST", 383, 282, "#9db7c0", 1);
+        this.text(
+          `STARS ${best.stars}  KILLS ${best.kills}`,
+          383,
+          294,
+          "#e3bc65",
+          1,
+        );
+        this.text(
+          `BOOST X${best.chain}  TIME ${best.time.toFixed(1)}`,
+          383,
+          306,
+          "#e3bc65",
+          1,
+        );
+      }
       let words = t.hint.split(" "),
         line = "",
         y = 244;
