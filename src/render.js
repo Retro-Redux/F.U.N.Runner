@@ -975,7 +975,14 @@
           slice: [elsewhere[k], elsewhere[k + 1]],
           outside: true,
         });
-      for (const o of all) items.push({ key: depth(o.z), o });
+      // A boost pad lies flat on the floor: like a slice of track it counts
+      // from its far edge, so the craft over it is drawn after it.
+      const PAD_LENGTH = 174;
+      for (const o of all)
+        items.push({
+          key: depth(o.kind === "boost" ? o.z + PAD_LENGTH : o.z),
+          o,
+        });
       const seen = new Set(elsewhere.filter((_, i) => !(i % 2)));
       if (elsewhere.length)
         for (const o of game.objects)

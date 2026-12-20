@@ -381,7 +381,9 @@ const TR = (() => {
     // The sign over the road before a fork: a panel for each branch.
     forkSign: {
       lead: 700, // u before the split
-      top: 104, // u above the road
+      // Above the camera's eye (on the track's centre line, R above the
+      // road), so the camera passes under it rather than through it.
+      top: 150, // u above the road
       panel: 26, // u tall
       readFrom: 60, // px of road half-width on screen before its words show
       leftColor: "#f2c14e",
@@ -398,7 +400,7 @@ const TR = (() => {
       dust: 0.07, // s between puffs of dust on the rough
       sign: 900, // u; a warning sign this far before the zone
       gantryGap: 500, // u between the open roof's frames over the zone
-      gantryTop: 118, // u above the road
+      gantryTop: 150, // u above the road (above the camera's eye)
       rubble: ["#2c2421", "#3a2f29"],
       barrier: ["#ece6da", "#cf3b2f"], // the stripes along the clear lane
       stripe: 60, // u long each
@@ -459,7 +461,7 @@ const TR = (() => {
       ink: "#10202c",
       tubeSpan: 0.5, // rad either side of the ceiling (tunnel signs)
       tubeDepth: 22, // u a tunnel sign hangs below the ceiling
-      top: 104, // u above the road (road signs)
+      top: 150, // u above the road (road signs; above the camera's eye)
       panel: 26, // u tall (road signs)
       chevrons: 3,
     },
