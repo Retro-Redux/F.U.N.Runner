@@ -139,12 +139,10 @@
       });
     }
     loadTrack() {
-      this.track = makeTrack(
-        this.index,
-        this.endless,
-        this.seed,
-        this.shipIndex,
-      );
+      this.track =
+        this.challenge != null && !this.endless
+          ? TR.makeChallenge(this.challenge, this.shipIndex)
+          : makeTrack(this.index, this.endless, this.seed, this.shipIndex);
       this.objects = this.track.objects.map((o) => ({ ...o }));
       this.bullets = [];
       this.fx = [];
@@ -212,6 +210,10 @@
     newRun(endless) {
       this.endless = endless;
       this.index = 0;
+      // Where the campaign has got to (TR.CAMPAIGN), and the challenge
+      // stage being flown, if one is.
+      this.stage = 0;
+      this.challenge = null;
       this.up = freshUp();
       this.score = 0;
       this.credits = 0;
@@ -234,15 +236,33 @@
       this.loadTrack();
       this.mode = "map";
     }
+    // Is this the last stage of the campaign?
+    lastStage() {
+      return !this.endless && (this.stage ?? 0) >= TR.CAMPAIGN.length - 1;
+    }
+    // Stages until the next challenge, counting this one; 0 if none is left.
+    toChallenge() {
+      if (this.endless) return 0;
+      const at = TR.CAMPAIGN.findIndex(
+        (s, i) => i >= (this.stage ?? 0) && s.challenge !== undefined,
+      );
+      return at < 0 ? 0 : at - (this.stage ?? 0);
+    }
     next() {
       if (this.install) return;
       if (this.mode === "service" && !this.shopOpen) return;
-      if (!this.endless && this.index === TR.courses.length - 1) {
+      if (this.lastStage()) {
         this.mode = "victory";
         this.selection = 0;
         return;
       }
-      this.index++;
+      if (this.endless) this.index++;
+      else {
+        this.stage = (this.stage ?? 0) + 1;
+        const s = TR.CAMPAIGN[this.stage];
+        this.challenge = s.challenge ?? null;
+        if (s.course !== undefined) this.index = s.course;
+      }
       this.loadTrack();
       this.mode = "map";
       this.selection = 0;
@@ -843,7 +863,8 @@
         earned,
         medal:
           this.stars >= this.track.goldStars &&
-          this.time >= T.medal.goldTimeShare * this.track.time
+          (this.track.challenge !== undefined ||
+            this.time >= T.medal.goldTimeShare * this.track.time)
             ? "GOLD"
             : this.stars >= this.track.target * T.medal.silverShare
               ? "SILVER"
@@ -885,7 +906,10 @@
           time: `TIME ${l.count} X ${l.rate} =`,
           stars: `STARS ${l.count} X ${l.rate} =`,
           kills: `KILLS ${l.count} X ${l.rate} =`,
-          course: "COURSE CLEARED =",
+          course:
+            this.track.challenge !== undefined
+              ? "CHALLENGE FLOWN ="
+              : "COURSE CLEARED =",
           target: "STAR TARGET MET =",
         })[l.key];
       let at = 0;
@@ -1523,7 +1547,9 @@
       this.shake *= Math.exp(-dt * 8);
       if (this.time <= 0) {
         this.time = 0;
-        this.fail();
+        // A challenge stage ends when its clock runs out: a finish.
+        if (t.challenge !== undefined) this.finish();
+        else this.fail();
       } else if (p.z >= t.len) {
         p.z = t.len;
         this.finish();

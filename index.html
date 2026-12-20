@@ -1725,6 +1725,107 @@ const TR = (() => {
       ],
     },
   ];
+  // Challenge stages: a fixed clock, and when it runs out the stage ends as
+  // a finish, never a failure. Too long to reach the end in the time; the
+  // score is what is shot and collected on the way. Their events repeat
+  // a pattern every `every` u.
+  const pattern = (from, to, every, make) => {
+    const out = [];
+    for (let z = from, n = 0; z < to; z += every, n++) out.push(...make(z, n));
+    return out;
+  };
+  const challenges = [
+    {
+      name: "SHOOTING GALLERY",
+      hint: "CHALLENGE STAGE. IT ENDS WHEN THE CLOCK RUNS OUT. SHOOT ALL YOU CAN.",
+      theme: 1,
+      time: 30,
+      parts: [
+        {
+          segs: [
+            road(2600),
+            tube(6000, 60),
+            road(5000, -40),
+            tube(6000, -70),
+            road(5000, 30),
+            tube(6000, 50),
+            road(5000, -30),
+            tube(6000, -40),
+            road(5000, 35),
+            tube(6000, 60),
+            road(5000, -30),
+            tube(6000, 40),
+            road(3000),
+          ],
+          events: pattern(900, 69000, 1500, (z, n) => [
+            D(z, n % 2 ? 0.5 : -0.5, 2),
+            D(z + 500, 0, 1),
+            ...(n % 3 === 2 ? [O(z + 1000, n % 2 ? -0.5 : 0.5)] : []),
+            ...(n % 4 === 0 ? [A(z + 700, 0, 6)] : []),
+            ...(n % 5 === 4 ? [B(z + 1100, 0)] : []),
+          ]),
+        },
+      ],
+    },
+    {
+      name: "HYPERSPEED RUN",
+      hint: "FINAL CHALLENGE. IT ENDS WHEN THE CLOCK RUNS OUT. CHAIN THE PADS.",
+      theme: 5,
+      time: 35,
+      parts: [
+        {
+          segs: [
+            road(2600),
+            ...hill(road, 6000, 12),
+            tube(7000, 80),
+            road(5000, -45),
+            ...climb(tube, 7000, 11, -60),
+            road(6000, 40),
+            ...dip(road, 6000, 12),
+            tube(7000, -70),
+            road(6000, 30),
+            tube(7000, 60),
+            road(6000, -35),
+            tube(7000, -50),
+            road(4000),
+          ],
+          events: pattern(800, 80000, 1600, (z, n) => [
+            B(z, n % 2 ? 0.3 : -0.3),
+            A(z + 300, n % 2 ? 0.3 : -0.3, 6, n % 2 ? -0.6 : 0.6),
+            ...(n % 2 ? [D(z + 1000, n % 4 === 1 ? 0.5 : -0.5, 2)] : []),
+            ...(n % 6 === 5 ? [O(z + 1200, n % 4 === 1 ? -0.5 : 0.5, "armored")] : []),
+          ]),
+        },
+      ],
+    },
+  ];
+  // A challenge stage's track, for vehicle `ship`.
+  function makeChallenge(k, ship = 0) {
+    const def = challenges[k],
+      track = makeRoutes(def, 90 + k, false, 1989, ship);
+    track.challenge = k;
+    track.time = def.time;
+    // The star target counts only the stars within cruise reach of the
+    // clock: the end of the stage is never reached.
+    const reach = TR.SHIPS[ship].speed * def.time;
+    track.target = Math.round(
+      TUNING.track.starTargetShare *
+        track.objects.filter((o) => o.kind === "star" && o.z < reach).length,
+    );
+    track.goldStars = track.target;
+    return track;
+  }
+  // The campaign: six courses and two challenge stages, in this order.
+  const CAMPAIGN = [
+    { course: 0 },
+    { course: 1 },
+    { course: 2 },
+    { challenge: 0 },
+    { course: 3 },
+    { course: 4 },
+    { course: 5 },
+    { challenge: 1 },
+  ];
   // Endless sectors repeat their authored block, mirrored leg by leg.
   function extend(def, plan, scale = 1) {
     let z = 0;
@@ -2847,7 +2948,7 @@ const TR = (() => {
       : track.target;
     return track;
   }
-  Object.assign(TR, { courses, makeTrack });
+  Object.assign(TR, { courses, makeTrack, challenges, makeChallenge, CAMPAIGN });
 })();
 
 (() => {
@@ -2991,12 +3092,10 @@ const TR = (() => {
       });
     }
     loadTrack() {
-      this.track = makeTrack(
-        this.index,
-        this.endless,
-        this.seed,
-        this.shipIndex,
-      );
+      this.track =
+        this.challenge != null && !this.endless
+          ? TR.makeChallenge(this.challenge, this.shipIndex)
+          : makeTrack(this.index, this.endless, this.seed, this.shipIndex);
       this.objects = this.track.objects.map((o) => ({ ...o }));
       this.bullets = [];
       this.fx = [];
@@ -3064,6 +3163,10 @@ const TR = (() => {
     newRun(endless) {
       this.endless = endless;
       this.index = 0;
+      // Where the campaign has got to (TR.CAMPAIGN), and the challenge
+      // stage being flown, if one is.
+      this.stage = 0;
+      this.challenge = null;
       this.up = freshUp();
       this.score = 0;
       this.credits = 0;
@@ -3086,15 +3189,33 @@ const TR = (() => {
       this.loadTrack();
       this.mode = "map";
     }
+    // Is this the last stage of the campaign?
+    lastStage() {
+      return !this.endless && (this.stage ?? 0) >= TR.CAMPAIGN.length - 1;
+    }
+    // Stages until the next challenge, counting this one; 0 if none is left.
+    toChallenge() {
+      if (this.endless) return 0;
+      const at = TR.CAMPAIGN.findIndex(
+        (s, i) => i >= (this.stage ?? 0) && s.challenge !== undefined,
+      );
+      return at < 0 ? 0 : at - (this.stage ?? 0);
+    }
     next() {
       if (this.install) return;
       if (this.mode === "service" && !this.shopOpen) return;
-      if (!this.endless && this.index === TR.courses.length - 1) {
+      if (this.lastStage()) {
         this.mode = "victory";
         this.selection = 0;
         return;
       }
-      this.index++;
+      if (this.endless) this.index++;
+      else {
+        this.stage = (this.stage ?? 0) + 1;
+        const s = TR.CAMPAIGN[this.stage];
+        this.challenge = s.challenge ?? null;
+        if (s.course !== undefined) this.index = s.course;
+      }
       this.loadTrack();
       this.mode = "map";
       this.selection = 0;
@@ -3695,7 +3816,8 @@ const TR = (() => {
         earned,
         medal:
           this.stars >= this.track.goldStars &&
-          this.time >= T.medal.goldTimeShare * this.track.time
+          (this.track.challenge !== undefined ||
+            this.time >= T.medal.goldTimeShare * this.track.time)
             ? "GOLD"
             : this.stars >= this.track.target * T.medal.silverShare
               ? "SILVER"
@@ -3737,7 +3859,10 @@ const TR = (() => {
           time: `TIME ${l.count} X ${l.rate} =`,
           stars: `STARS ${l.count} X ${l.rate} =`,
           kills: `KILLS ${l.count} X ${l.rate} =`,
-          course: "COURSE CLEARED =",
+          course:
+            this.track.challenge !== undefined
+              ? "CHALLENGE FLOWN ="
+              : "COURSE CLEARED =",
           target: "STAR TARGET MET =",
         })[l.key];
       let at = 0;
@@ -4375,7 +4500,9 @@ const TR = (() => {
       this.shake *= Math.exp(-dt * 8);
       if (this.time <= 0) {
         this.time = 0;
-        this.fail();
+        // A challenge stage ends when its clock runs out: a finish.
+        if (t.challenge !== undefined) this.finish();
+        else this.fail();
       } else if (p.z >= t.len) {
         p.z = t.len;
         this.finish();
@@ -5401,13 +5528,27 @@ const TR = (() => {
     map(game) {
       this.background(game);
       let t = game.track;
+      const challenge = t.challenge !== undefined;
       this.text(
-        (t.endless ? "SECTOR " : "COURSE ") + (t.index + 1),
+        challenge
+          ? "CHALLENGE " + (t.challenge + 1)
+          : (t.endless ? "SECTOR " : "COURSE ") + (t.index + 1),
         22,
         59,
-        "#b9d6d3",
+        challenge ? "#85eadf" : "#b9d6d3",
         2,
       );
+      // How many stages to the next challenge.
+      const until = game.toChallenge();
+      if (until > 0)
+        this.text(
+          until === 1 ? "CHALLENGE NEXT" : "CHALLENGE IN " + until,
+          360,
+          64,
+          "#85eadf",
+          1,
+          "right",
+        );
       this.text(t.name, 22, 80, "#f2c36a", 3);
       this.rect(20, 113, 340, 250, "#0c1726");
       for (let x = 20; x < 360; x += 20) this.line(x, 113, x, 363, "#1b3242");
@@ -5441,7 +5582,7 @@ const TR = (() => {
       for (const run of [pts, ...branches])
         for (let i = 1; i < run.length; i++)
           this.line(...pos(run[i - 1]), ...pos(run[i]), "#9fc3cf", 4);
-      this.text("TIME LIMIT", 383, 121, "#9db7c0", 1);
+      this.text(challenge ? "CLOCK" : "TIME LIMIT", 383, 121, "#9db7c0", 1);
       this.text(t.time + " SEC", 383, 133, "#f2ebd3", 3);
       this.text("STAR TARGET", 383, 166, "#9db7c0", 1);
       this.text(t.target + " / " + t.starTotal, 383, 180, "#e3bc65", 2);
@@ -5918,9 +6059,7 @@ const TR = (() => {
         this.text(u.name + " " + lv, 12, ly, colour, 1);
       });
       this.btn(
-        !game.endless && game.index === TR.courses.length - 1
-          ? "FINAL SCORE"
-          : "NEXT COURSE",
+        game.lastStage() ? "FINAL SCORE" : "NEXT STAGE",
         x + 10,
         330,
         250,
@@ -7026,7 +7165,16 @@ const TR = (() => {
         3,
         "center",
       );
-      this.text("COURSE " + (game.index + 1), 630, 5, "#9db6bf", 1, "right");
+      this.text(
+        game.track.challenge !== undefined
+          ? "CHALLENGE " + (game.track.challenge + 1)
+          : (game.endless ? "SECTOR " : "COURSE ") + (game.index + 1),
+        630,
+        5,
+        "#9db6bf",
+        1,
+        "right",
+      );
       this.text(
         "STARS " + game.stars + "/" + game.track.target,
         630,

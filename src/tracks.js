@@ -764,6 +764,107 @@
       ],
     },
   ];
+  // Challenge stages: a fixed clock, and when it runs out the stage ends as
+  // a finish, never a failure. Too long to reach the end in the time; the
+  // score is what is shot and collected on the way. Their events repeat
+  // a pattern every `every` u.
+  const pattern = (from, to, every, make) => {
+    const out = [];
+    for (let z = from, n = 0; z < to; z += every, n++) out.push(...make(z, n));
+    return out;
+  };
+  const challenges = [
+    {
+      name: "SHOOTING GALLERY",
+      hint: "CHALLENGE STAGE. IT ENDS WHEN THE CLOCK RUNS OUT. SHOOT ALL YOU CAN.",
+      theme: 1,
+      time: 30,
+      parts: [
+        {
+          segs: [
+            road(2600),
+            tube(6000, 60),
+            road(5000, -40),
+            tube(6000, -70),
+            road(5000, 30),
+            tube(6000, 50),
+            road(5000, -30),
+            tube(6000, -40),
+            road(5000, 35),
+            tube(6000, 60),
+            road(5000, -30),
+            tube(6000, 40),
+            road(3000),
+          ],
+          events: pattern(900, 69000, 1500, (z, n) => [
+            D(z, n % 2 ? 0.5 : -0.5, 2),
+            D(z + 500, 0, 1),
+            ...(n % 3 === 2 ? [O(z + 1000, n % 2 ? -0.5 : 0.5)] : []),
+            ...(n % 4 === 0 ? [A(z + 700, 0, 6)] : []),
+            ...(n % 5 === 4 ? [B(z + 1100, 0)] : []),
+          ]),
+        },
+      ],
+    },
+    {
+      name: "HYPERSPEED RUN",
+      hint: "FINAL CHALLENGE. IT ENDS WHEN THE CLOCK RUNS OUT. CHAIN THE PADS.",
+      theme: 5,
+      time: 35,
+      parts: [
+        {
+          segs: [
+            road(2600),
+            ...hill(road, 6000, 12),
+            tube(7000, 80),
+            road(5000, -45),
+            ...climb(tube, 7000, 11, -60),
+            road(6000, 40),
+            ...dip(road, 6000, 12),
+            tube(7000, -70),
+            road(6000, 30),
+            tube(7000, 60),
+            road(6000, -35),
+            tube(7000, -50),
+            road(4000),
+          ],
+          events: pattern(800, 80000, 1600, (z, n) => [
+            B(z, n % 2 ? 0.3 : -0.3),
+            A(z + 300, n % 2 ? 0.3 : -0.3, 6, n % 2 ? -0.6 : 0.6),
+            ...(n % 2 ? [D(z + 1000, n % 4 === 1 ? 0.5 : -0.5, 2)] : []),
+            ...(n % 6 === 5 ? [O(z + 1200, n % 4 === 1 ? -0.5 : 0.5, "armored")] : []),
+          ]),
+        },
+      ],
+    },
+  ];
+  // A challenge stage's track, for vehicle `ship`.
+  function makeChallenge(k, ship = 0) {
+    const def = challenges[k],
+      track = makeRoutes(def, 90 + k, false, 1989, ship);
+    track.challenge = k;
+    track.time = def.time;
+    // The star target counts only the stars within cruise reach of the
+    // clock: the end of the stage is never reached.
+    const reach = TR.SHIPS[ship].speed * def.time;
+    track.target = Math.round(
+      TUNING.track.starTargetShare *
+        track.objects.filter((o) => o.kind === "star" && o.z < reach).length,
+    );
+    track.goldStars = track.target;
+    return track;
+  }
+  // The campaign: six courses and two challenge stages, in this order.
+  const CAMPAIGN = [
+    { course: 0 },
+    { course: 1 },
+    { course: 2 },
+    { challenge: 0 },
+    { course: 3 },
+    { course: 4 },
+    { course: 5 },
+    { challenge: 1 },
+  ];
   // Endless sectors repeat their authored block, mirrored leg by leg.
   function extend(def, plan, scale = 1) {
     let z = 0;
@@ -1886,5 +1987,5 @@
       : track.target;
     return track;
   }
-  Object.assign(TR, { courses, makeTrack });
+  Object.assign(TR, { courses, makeTrack, challenges, makeChallenge, CAMPAIGN });
 })();

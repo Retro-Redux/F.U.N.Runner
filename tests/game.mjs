@@ -3858,4 +3858,66 @@ for (let i = 0; i < TR.courses.length + 3; i++) {
   delete stored["tr2-tips"];
   delete stored["tr2-tips-seen"];
 }
+// Challenge stages: two in the campaign, after course 3 and after course
+// 6. Their clock running out is a finish; they are too long to reach the
+// end in the time.
+{
+  const g = new TR.Game();
+  g.newRun(false);
+  const seen = [];
+  for (let i = 0; i < 20 && g.mode !== "victory"; i++) {
+    seen.push(
+      g.track.challenge !== undefined ? "C" + (g.track.challenge + 1) : String(g.index + 1),
+    );
+    g.mode = "service";
+    g.tally = { open: true };
+    g.next();
+  }
+  check(
+    seen.join(" ") === "1 2 3 C1 4 5 6 C2" && g.mode === "victory",
+    `the campaign runs 1 2 3 C1 4 5 6 C2, then the final score (${seen.join(" ")})`,
+  );
+  const h = new TR.Game();
+  h.newRun(false);
+  check(
+    h.toChallenge() === 3 && (h.stage = 2) && h.toChallenge() === 1 && (h.stage = 3) && h.toChallenge() === 0,
+    "the map counts the stages to the next challenge",
+  );
+  const e = new TR.Game();
+  e.newRun(true);
+  e.mode = "service";
+  e.tally = { open: true };
+  e.next();
+  check(
+    e.track.challenge === undefined && e.index === 1 && e.toChallenge() === 0,
+    "endless play has no challenge stages",
+  );
+  for (const k of [0, 1])
+    for (let ship = 0; ship < 3; ship++)
+      for (const [name, bot] of [
+        ["lineBot", lineBot],
+        ["noInputBot", noInputBot],
+      ]) {
+        const r = new TR.Game();
+        r.shipIndex = ship;
+        r.newRun(false);
+        r.challenge = k;
+        r.loadTrack();
+        r.mode = "play";
+        let steps = 0;
+        while (r.mode === "play" && steps++ < 120 * 90) {
+          const { control, fire } = bot(r);
+          r.update(TR.STEP, control, fire);
+          r.events.length = 0;
+        }
+        check(
+          r.mode === "service" &&
+            r.time === 0 &&
+            r.p.z < r.track.len &&
+            r.reward.credits > 0 &&
+            r.tally.lines.some((l) => l.label === "CHALLENGE FLOWN ="),
+          `challenge ${k + 1}, ${TR.SHIPS[ship].name}, ${name}: ends on the clock as a finish, short of the end`,
+        );
+      }
+}
 console.log(`${count} checks passed`);

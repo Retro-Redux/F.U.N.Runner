@@ -281,13 +281,27 @@
     map(game) {
       this.background(game);
       let t = game.track;
+      const challenge = t.challenge !== undefined;
       this.text(
-        (t.endless ? "SECTOR " : "COURSE ") + (t.index + 1),
+        challenge
+          ? "CHALLENGE " + (t.challenge + 1)
+          : (t.endless ? "SECTOR " : "COURSE ") + (t.index + 1),
         22,
         59,
-        "#b9d6d3",
+        challenge ? "#85eadf" : "#b9d6d3",
         2,
       );
+      // How many stages to the next challenge.
+      const until = game.toChallenge();
+      if (until > 0)
+        this.text(
+          until === 1 ? "CHALLENGE NEXT" : "CHALLENGE IN " + until,
+          360,
+          64,
+          "#85eadf",
+          1,
+          "right",
+        );
       this.text(t.name, 22, 80, "#f2c36a", 3);
       this.rect(20, 113, 340, 250, "#0c1726");
       for (let x = 20; x < 360; x += 20) this.line(x, 113, x, 363, "#1b3242");
@@ -321,7 +335,7 @@
       for (const run of [pts, ...branches])
         for (let i = 1; i < run.length; i++)
           this.line(...pos(run[i - 1]), ...pos(run[i]), "#9fc3cf", 4);
-      this.text("TIME LIMIT", 383, 121, "#9db7c0", 1);
+      this.text(challenge ? "CLOCK" : "TIME LIMIT", 383, 121, "#9db7c0", 1);
       this.text(t.time + " SEC", 383, 133, "#f2ebd3", 3);
       this.text("STAR TARGET", 383, 166, "#9db7c0", 1);
       this.text(t.target + " / " + t.starTotal, 383, 180, "#e3bc65", 2);
@@ -798,9 +812,7 @@
         this.text(u.name + " " + lv, 12, ly, colour, 1);
       });
       this.btn(
-        !game.endless && game.index === TR.courses.length - 1
-          ? "FINAL SCORE"
-          : "NEXT COURSE",
+        game.lastStage() ? "FINAL SCORE" : "NEXT STAGE",
         x + 10,
         330,
         250,
@@ -1906,7 +1918,16 @@
         3,
         "center",
       );
-      this.text("COURSE " + (game.index + 1), 630, 5, "#9db6bf", 1, "right");
+      this.text(
+        game.track.challenge !== undefined
+          ? "CHALLENGE " + (game.track.challenge + 1)
+          : (game.endless ? "SECTOR " : "COURSE ") + (game.index + 1),
+        630,
+        5,
+        "#9db6bf",
+        1,
+        "right",
+      );
       this.text(
         "STARS " + game.stars + "/" + game.track.target,
         630,
