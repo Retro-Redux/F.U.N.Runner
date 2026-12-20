@@ -482,6 +482,69 @@ const straightTube = (ship = 0, up = {}) => {
     "a flyer's shot lands on the target line it marked",
   );
 }
+// A chaser comes up from behind once the craft passes its mark, cuts into
+// the craft's lane ahead of it and slows; until then it cannot be hit.
+{
+  const C = TR.TUNING.chaser;
+  const g = clearCourse(5);
+  const o = g.track.objects.find((q) => q.kind === "chaser");
+  check(!!o, "course 6 has a chaser");
+  g.objects = [{ ...o }];
+  const c = g.objects[0];
+  Object.assign(g.p, { z: o.z - 200, tube: false, x: 30, v: g.stat.speed });
+  const states = [];
+  for (let i = 0; i < 120 * 5 && !c.dead; i++) {
+    g.time = 99;
+    g.update(TR.STEP);
+    g.p.x = 30;
+    if (states.at(-1) !== c.state) states.push(c.state);
+    if (c.state === "ahead") break;
+  }
+  check(
+    states.join() === ["behind", "cut", "ahead"].join() &&
+      Math.abs(c.x - c.cutTo * (g.track.roadProfile(c.z).w - 16)) < 1e-6 &&
+      c.z > g.p.z,
+    "a chaser overtakes, then cuts into the craft's lane ahead of it",
+  );
+}
+// A wall crawler sweeps the wall about the natural line once the craft is
+// near, and says where it will be when the craft reaches it.
+{
+  const C = TR.TUNING.crawler;
+  const g = clearCourse(3);
+  const o = g.track.objects.find((q) => q.kind === "crawler");
+  check(!!o, "course 4 has a wall crawler");
+  g.objects = [{ ...o }];
+  const c = g.objects[0];
+  const z = o.z - C.wake + 10;
+  Object.assign(g.p, { z, tube: true, a: Math.PI / 2, w: 0 });
+  let low = Infinity,
+    high = -Infinity;
+  for (let i = 0; i < 120 * 6; i++) {
+    g.time = 99;
+    g.update(TR.STEP);
+    g.p.z = z;
+    const off = TR.angle(c.a, Math.PI / 2) - g.track.naturalAngle(c.z);
+    low = Math.min(low, off);
+    high = Math.max(high, off);
+  }
+  check(
+    high - low > C.sweep * 1.8 && high <= C.sweep + 1e-9 && c.toA !== undefined,
+    "a wall crawler sweeps the wall either side of the natural line",
+  );
+}
+// Every few kills earn a shockwave charge.
+{
+  const S = TR.TUNING.shock;
+  const g = clearCourse(1);
+  g.charges = 0;
+  for (let i = 0; i < S.perKills; i++)
+    g.destroy({ kind: "drone", z: g.p.z + 100, x: 0, y: 0 });
+  check(
+    g.kills === S.perKills && g.charges === 1,
+    `${S.perKills} kills earn a shockwave charge`,
+  );
+}
 // ---- Set pieces (playtest pass 2) ----
 // Every course has a set piece, called out once at the top of the screen a
 // little before it begins.
@@ -715,7 +778,13 @@ for (let i = 0; i < TR.courses.length; i++) {
       `course ${i + 1}: stars are about 1.7 s apart (median ${median.toFixed(2)})`,
     );
     check(
-      t.target === Math.round(TR.TUNING.track.starTargetShare * t.starTotal),
+      // With forks, the share of the route with fewest stars.
+      t.target ===
+        Math.min(
+          ...Object.values(t.routes || { only: t }).map((u) =>
+            Math.round(TR.TUNING.track.starTargetShare * u.starTotal),
+          ),
+        ),
       `course ${i + 1}: star target is the set share of the total`,
     );
   }

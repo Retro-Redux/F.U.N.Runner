@@ -575,7 +575,6 @@
             D(11600, -0.55, 2),
             B(12800, -0.55),
             A(14200, -0.35, 7, 0.7),
-            O(16800, -0.4, "armored"),
             A(18400, 0, 8),
           ],
         },
@@ -796,16 +795,16 @@
   // BEGIN LIMITS (written by `node tools/limits.mjs --write`; do not edit by hand)
   const LIMITS = {
     campaign: [
-      [59, 57, 60, 55, 58, 58],
-      [50, 48, 50, 46, 47, 46],
-      [70, 65, 70, 64, 69, 67],
+      [59, 57, 60, 55, 58, 62],
+      [50, 48, 50, 46, 47, 48],
+      [70, 65, 70, 64, 69, 70],
     ],
     endless: [
-      [57, 63, 52, 52, 57, 57, 58, 57, 57, 56, 53, 54],
+      [57, 63, 52, 52, 57, 57, 59, 57, 57, 56, 53, 54],
       [47, 51, 43, 43, 47, 47, 48, 47, 47, 46, 44, 44],
-      [68, 74, 62, 61, 68, 68, 69, 68, 67, 67, 63, 63],
+      [68, 74, 62, 62, 68, 68, 69, 68, 67, 67, 63, 63],
     ],
-    pace: [0.708, 0.583, 0.84],
+    pace: [0.71, 0.583, 0.84],
   };
   // END LIMITS
   // Endless sectors past the end of the table, or built from another seed,
@@ -939,7 +938,13 @@
         z += piece.segs.reduce((a, s) => a + s.l, 0);
         if (part.fork) marks.at(-1).z1 = z;
       }
-      const track = build({ ...def, segs, events }, index, endless, seed, ship);
+      const track = build(
+        { ...def, segs, events, splits: marks.map((m) => m.z0) },
+        index,
+        endless,
+        seed,
+        ship,
+      );
       // A sign before each split, naming its branches.
       def.parts
         .filter((p) => p.fork)
@@ -963,7 +968,9 @@
     for (const track of all) {
       track.routes = routes;
       track.target = target;
-      track.goldStars = Math.max(track.goldStars, target);
+      // On a course of star rows gold needs a share of this route's stars;
+      // elsewhere it is the target.
+      track.goldStars = def.rows ? Math.max(track.goldStars, target) : target;
       track.route = (k, side) => {
         const c = track.choice.slice();
         c[k] = side;
@@ -1508,6 +1515,58 @@
         o.y = track.roadSurface(o.z, o.x) - (R - RS);
       }
     };
+    // Chasers on long roads and crawlers in long tunnels, where nothing else
+    // is near.
+    {
+      const CH = TUNING.chaser,
+        CR = TUNING.crawler,
+        from = (o) =>
+          endless ? index + 1 >= o.fromSector : index + 1 >= o.fromCourse,
+        clear = (z) =>
+          !track.objects.some(
+            (o) => HAZARDS.includes(o.kind) && Math.abs(o.z - z) < 600,
+          );
+      // Whole stretches of road or of tunnel: runs of segments of one type,
+      // broken where a fork splits, so each is the same on every route.
+      const runs = [],
+        splits = def.splits || [];
+      for (const seg of segs)
+        if (
+          runs.length &&
+          runs.at(-1).type === seg.type &&
+          !splits.some((z) => Math.abs(z - seg.z0) < 1)
+        )
+          runs.at(-1).z1 = seg.z1;
+        else runs.push({ type: seg.type, z0: seg.z0, z1: seg.z1 });
+      let roads = 0,
+        tubes = 0;
+      for (const run of runs) {
+        const l = run.z1 - run.z0;
+        if (run.z0 < 1500 || run.z1 > len - 1500) continue;
+        if (from(CH) && run.type === "flat" && l >= CH.minFlat) {
+          if (roads++ % CH.everyNthFlat) continue;
+          track.objects.push({
+            kind: "chaser",
+            z: run.z0 + CH.lead,
+            lane: roads % 4 < 2 ? 0.55 : -0.55,
+            hp: CH.hp,
+            len: 50,
+            until: run.z1 - 300,
+            env: "flat",
+            x: 0,
+            y: 0,
+          });
+        }
+        if (from(CR) && run.type === "tube" && l >= CR.minTube) {
+          const z = run.z0 + CR.lead;
+          if (tubes++ % CR.everyNthTube || !clear(z) || !roomFor("block", z))
+            continue;
+          const o = { kind: "crawler", z, lane: 0, hp: CR.hp, phase: tubes };
+          track.place(o);
+          track.objects.push(o);
+        }
+      }
+    }
     // Pass 2: stars, placed last so that none leads into an obstacle.
     const inWay = (o, z) =>
       o.kind === "gate"
@@ -1618,7 +1677,10 @@
       const [low, high] = TR.holdable(TR.bendPush(track.bendAt(z), 1), weakest);
       return [low + K.starReachMargin, high - K.starReachMargin];
     };
+    const crawlers = track.objects.filter((o) => o.kind === "crawler");
     const star = (z, lane) => {
+      // No star where a crawler sweeps the wall.
+      if (crawlers.some((o) => Math.abs(o.z - z) < 500)) return null;
       if (!inTube(z)) return add("star", z, clearLane(z, lane));
       let theta = clearAngle(
         z,

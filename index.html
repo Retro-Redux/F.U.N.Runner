@@ -448,6 +448,38 @@ const TR = (() => {
       hp: 2,
       score: 300,
     },
+    // Chasers: on a long road, one comes up from behind once the craft passes
+    // its mark (a blinking arrow at the foot of the screen shows its side),
+    // overtakes, cuts into the craft's lane `ahead` u in front over `cut` s,
+    // and slows, so the craft must get round it or shoot it down.
+    chaser: {
+      fromCourse: 4, // first campaign course with them (1-based)
+      fromSector: 3, // first endless sector with them (1-based)
+      minFlat: 4500, // u of road it needs
+      everyNthFlat: 2,
+      lead: 400, // u into the road where it is triggered
+      startBehind: 300, // u behind the craft where it appears
+      closing: 500, // u/s faster than the craft while it overtakes
+      ahead: 380, // u in front of the craft where it cuts in
+      cut: 0.6, // s it takes to move into the craft's lane
+      speedShare: 0.72, // of the craft's cruise, once in front
+      hp: 2,
+      score: 400,
+    },
+    // Wall crawlers: in long tunnels, pods that sweep slowly up and down the
+    // tube wall about the natural line once the craft is near.
+    crawler: {
+      fromCourse: 4, // first campaign course with them (1-based)
+      fromSector: 4, // first endless sector with them (1-based)
+      minTube: 4000, // u of tunnel it needs
+      everyNthTube: 2,
+      lead: 1500, // u into the tunnel where it waits
+      wake: 1500, // u ahead of the craft when it starts sweeping
+      sweep: 0.55, // rad either side of the natural line
+      rate: 1.1, // rad/s of its sweep's phase
+      hp: 2,
+      score: 250,
+    },
     // Score numbers that float where points are won: at a kill, a boost pad
     // and a clean pass through a gate. They are only drawn: nothing in the
     // game reads them, and they use no random numbers.
@@ -611,6 +643,7 @@ const TR = (() => {
       // the track and fades, and does no harm.
       visual: 2.0,
       maxCharges: 5,
+      perKills: 5, // every this many kills earns a shockwave charge
     },
     camera: {
       // The craft's size on screen comes from these alone; collision and
@@ -1352,7 +1385,6 @@ const TR = (() => {
             D(11600, -0.55, 2),
             B(12800, -0.55),
             A(14200, -0.35, 7, 0.7),
-            O(16800, -0.4, "armored"),
             A(18400, 0, 8),
           ],
         },
@@ -1573,16 +1605,16 @@ const TR = (() => {
   // BEGIN LIMITS (written by `node tools/limits.mjs --write`; do not edit by hand)
   const LIMITS = {
     campaign: [
-      [59, 57, 60, 55, 58, 58],
-      [50, 48, 50, 46, 47, 46],
-      [70, 65, 70, 64, 69, 67],
+      [59, 57, 60, 55, 58, 62],
+      [50, 48, 50, 46, 47, 48],
+      [70, 65, 70, 64, 69, 70],
     ],
     endless: [
-      [57, 63, 52, 52, 57, 57, 58, 57, 57, 56, 53, 54],
+      [57, 63, 52, 52, 57, 57, 59, 57, 57, 56, 53, 54],
       [47, 51, 43, 43, 47, 47, 48, 47, 47, 46, 44, 44],
-      [68, 74, 62, 61, 68, 68, 69, 68, 67, 67, 63, 63],
+      [68, 74, 62, 62, 68, 68, 69, 68, 67, 67, 63, 63],
     ],
-    pace: [0.708, 0.583, 0.84],
+    pace: [0.71, 0.583, 0.84],
   };
   // END LIMITS
   // Endless sectors past the end of the table, or built from another seed,
@@ -1716,7 +1748,13 @@ const TR = (() => {
         z += piece.segs.reduce((a, s) => a + s.l, 0);
         if (part.fork) marks.at(-1).z1 = z;
       }
-      const track = build({ ...def, segs, events }, index, endless, seed, ship);
+      const track = build(
+        { ...def, segs, events, splits: marks.map((m) => m.z0) },
+        index,
+        endless,
+        seed,
+        ship,
+      );
       // A sign before each split, naming its branches.
       def.parts
         .filter((p) => p.fork)
@@ -1740,7 +1778,9 @@ const TR = (() => {
     for (const track of all) {
       track.routes = routes;
       track.target = target;
-      track.goldStars = Math.max(track.goldStars, target);
+      // On a course of star rows gold needs a share of this route's stars;
+      // elsewhere it is the target.
+      track.goldStars = def.rows ? Math.max(track.goldStars, target) : target;
       track.route = (k, side) => {
         const c = track.choice.slice();
         c[k] = side;
@@ -2285,6 +2325,58 @@ const TR = (() => {
         o.y = track.roadSurface(o.z, o.x) - (R - RS);
       }
     };
+    // Chasers on long roads and crawlers in long tunnels, where nothing else
+    // is near.
+    {
+      const CH = TUNING.chaser,
+        CR = TUNING.crawler,
+        from = (o) =>
+          endless ? index + 1 >= o.fromSector : index + 1 >= o.fromCourse,
+        clear = (z) =>
+          !track.objects.some(
+            (o) => HAZARDS.includes(o.kind) && Math.abs(o.z - z) < 600,
+          );
+      // Whole stretches of road or of tunnel: runs of segments of one type,
+      // broken where a fork splits, so each is the same on every route.
+      const runs = [],
+        splits = def.splits || [];
+      for (const seg of segs)
+        if (
+          runs.length &&
+          runs.at(-1).type === seg.type &&
+          !splits.some((z) => Math.abs(z - seg.z0) < 1)
+        )
+          runs.at(-1).z1 = seg.z1;
+        else runs.push({ type: seg.type, z0: seg.z0, z1: seg.z1 });
+      let roads = 0,
+        tubes = 0;
+      for (const run of runs) {
+        const l = run.z1 - run.z0;
+        if (run.z0 < 1500 || run.z1 > len - 1500) continue;
+        if (from(CH) && run.type === "flat" && l >= CH.minFlat) {
+          if (roads++ % CH.everyNthFlat) continue;
+          track.objects.push({
+            kind: "chaser",
+            z: run.z0 + CH.lead,
+            lane: roads % 4 < 2 ? 0.55 : -0.55,
+            hp: CH.hp,
+            len: 50,
+            until: run.z1 - 300,
+            env: "flat",
+            x: 0,
+            y: 0,
+          });
+        }
+        if (from(CR) && run.type === "tube" && l >= CR.minTube) {
+          const z = run.z0 + CR.lead;
+          if (tubes++ % CR.everyNthTube || !clear(z) || !roomFor("block", z))
+            continue;
+          const o = { kind: "crawler", z, lane: 0, hp: CR.hp, phase: tubes };
+          track.place(o);
+          track.objects.push(o);
+        }
+      }
+    }
     // Pass 2: stars, placed last so that none leads into an obstacle.
     const inWay = (o, z) =>
       o.kind === "gate"
@@ -2395,7 +2487,10 @@ const TR = (() => {
       const [low, high] = TR.holdable(TR.bendPush(track.bendAt(z), 1), weakest);
       return [low + K.starReachMargin, high - K.starReachMargin];
     };
+    const crawlers = track.objects.filter((o) => o.kind === "crawler");
     const star = (z, lane) => {
+      // No star where a crawler sweeps the wall.
+      if (crawlers.some((o) => Math.abs(o.z - z) < 500)) return null;
       if (!inTube(z)) return add("star", z, clearLane(z, lane));
       let theta = clearAngle(
         z,
@@ -3021,6 +3116,66 @@ const TR = (() => {
       this.objects.push(mine);
       this.emit("mine");
     }
+    // A chaser (TUNING.chaser). Returns true when it is gone.
+    chaser(o, dt) {
+      const C = T.chaser,
+        p = this.p,
+        t = this.track;
+      if (!o.state) {
+        if (p.z < o.z || p.tube) return false;
+        o.state = "behind";
+        o.z = p.z - C.startBehind;
+      }
+      if (o.state === "behind") {
+        o.z += (p.v + C.closing) * dt;
+        if (o.z >= p.z + C.ahead) {
+          o.state = "cut";
+          o.cutFrom = o.lane;
+          o.cutTo = clamp(p.sx / (t.roadProfile(o.z).w - 16), -0.85, 0.85);
+          o.cutT = 0;
+        }
+      } else {
+        o.z += C.speedShare * this.stat.speed * dt;
+        if (o.state === "cut") {
+          o.cutT += dt;
+          o.lane = lerp(o.cutFrom, o.cutTo, TR.smooth(o.cutT / C.cut));
+          if (o.cutT >= C.cut) o.state = "ahead";
+        }
+      }
+      if (
+        o.z >= o.until ||
+        (o.state !== "behind" &&
+          (t.segAt(o.z).type !== "flat" || o.z < p.z - 150))
+      ) {
+        o.dead = true;
+        return true;
+      }
+      const w = t.roadProfile(o.z).w - 16;
+      o.x = o.lane * w;
+      o.toX = o.state === "cut" ? o.cutTo * w : undefined;
+      o.y = t.roadSurface(o.z, o.x) - (R - RS);
+      return false;
+    }
+    // A wall crawler (TUNING.crawler): it sweeps the wall about the natural
+    // line once the craft is near. o.toA is where it will be when the craft
+    // gets to it, for anyone watching it move.
+    crawler(o) {
+      const C = T.crawler,
+        p = this.p,
+        t = this.track;
+      if (o.woke === undefined) {
+        if (o.z - p.z > C.wake) return;
+        o.woke = this.playClock;
+      }
+      const since = this.playClock - o.woke,
+        line = t.naturalAngle(o.z),
+        at = (s) => PI / 2 + line + C.sweep * Math.sin(C.rate * s + o.phase),
+        arrive = Math.max(0, o.z - p.z) / Math.max(300, p.v);
+      o.a = at(since);
+      o.toA = at(since + arrive);
+      o.x = RS * Math.cos(o.a);
+      o.y = RS * Math.sin(o.a);
+    }
     // A flying attacker: once the craft is near it runs ahead over the road,
     // swaying, and fires along the road at where the craft is. It leaves at
     // the end of its stretch of road. Returns true when it is gone.
@@ -3092,10 +3247,24 @@ const TR = (() => {
             ? T.flyer.score
             : o.kind === "mine"
               ? T.traffic.mines.score
-              : 100;
+              : o.kind === "chaser"
+                ? T.chaser.score
+                : o.kind === "crawler"
+                  ? T.crawler.score
+                  : 100;
       this.score += points;
       this.popup(points, o.z, o.x || 0, o.y || 0);
-      if (o.kind === "drone" || o.kind === "flyer") this.kills++;
+      if (["drone", "flyer", "chaser", "crawler"].includes(o.kind)) {
+        this.kills++;
+        // Every so many kills earns a shockwave charge.
+        if (
+          this.kills % T.shock.perKills === 0 &&
+          this.charges < T.shock.maxCharges
+        ) {
+          this.charges++;
+          this.say("SHOCKWAVE +1", "pickup");
+        }
+      }
       this.burst(o.z, o.x || 0, o.y || 0, "#ff9d39", 18);
       this.emit("explode");
     }
@@ -3658,7 +3827,9 @@ const TR = (() => {
         const front = this.shockFront();
         for (const o of this.objects)
           if (!o.dead && o.z >= old - 30 && o.z < front) {
-            if (["drone", "block", "armored", "flyer", "mine"].includes(o.kind))
+            if (
+              ["drone", "block", "armored", "flyer", "mine", "chaser", "crawler"].includes(o.kind)
+            )
               this.destroy(o, true);
             else if (o.kind === "shot") o.dead = true;
           }
@@ -3677,6 +3848,10 @@ const TR = (() => {
           }
         } else if (o.kind === "flyer") {
           if (this.flyer(o, dt)) continue;
+        } else if (o.kind === "chaser") {
+          if (this.chaser(o, dt)) continue;
+        } else if (o.kind === "crawler") {
+          this.crawler(o);
         } else if (o.kind === "shot") {
           this.shot(o, old, dt);
           continue;
@@ -3755,11 +3930,14 @@ const TR = (() => {
           case "block":
           case "armored":
           case "mine":
+          case "crawler":
+          case "chaser":
+            if (o.kind === "chaser" && o.state === "behind") break;
             if (
               !o.used &&
               same &&
               dist <
-                (o.kind === "drone" || o.kind === "mine"
+                (o.kind === "drone" || o.kind === "mine" || o.kind === "crawler"
                   ? T.radius.drone
                   : T.radius.block) &&
               p.h < T.radius.obstacleClearHeight
@@ -3790,7 +3968,8 @@ const TR = (() => {
         for (const o of this.objects) {
           if (
             o.dead ||
-            !["drone", "block", "armored", "flyer", "mine"].includes(o.kind) ||
+            !["drone", "block", "armored", "flyer", "mine", "chaser", "crawler"].includes(o.kind) ||
+            (o.kind === "chaser" && o.state === "behind") ||
             o.z < old - 10 ||
             o.z > b.z + 10
           )
@@ -3800,7 +3979,7 @@ const TR = (() => {
             o.kind === "flyer"
               ? o.awake && Math.abs(b.x - o.x) < T.radius.bulletBlock
               : Math.hypot(b.x - o.x, b.y - o.y) <
-                (o.kind === "drone" || o.kind === "mine"
+                (o.kind === "drone" || o.kind === "mine" || o.kind === "crawler"
                   ? T.radius.bulletDrone
                   : T.radius.bulletBlock)
           ) {
@@ -5698,6 +5877,22 @@ const TR = (() => {
         this.text(f.text, x, y + 2, `rgba(18,31,46,${show})`, S.size, "center");
         this.text(f.text, x, y, `rgba(244,212,117,${show})`, S.size, "center");
       }
+      // A chaser coming up from behind: a blinking arrow at the foot of the
+      // view on its side.
+      for (const o of game.objects)
+        if (o.kind === "chaser" && o.state === "behind" && !o.dead) {
+          if (Math.floor(game.clock * 6) % 2) continue;
+          const side = Math.sign(o.lane) || 1,
+            cx = 320 + side * 230,
+            cy = 330,
+            L = TR.TUNING.look;
+          this.poly(
+            [cx - 16, cy + 6, cx, cy - 14, cx + 16, cy + 6, cx, cy - 2],
+            L.enemyFire,
+            L.outline,
+          );
+          this.text("!", cx, cy - 34, L.enemyFire, 2, "center");
+        }
       if (game.flash > 0)
         this.rect(0, 0, W, H, "rgba(243,64,32," + game.flash * 0.45 + ")");
       if (game.mode === "service") {

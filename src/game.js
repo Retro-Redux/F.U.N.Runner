@@ -537,6 +537,66 @@
       this.objects.push(mine);
       this.emit("mine");
     }
+    // A chaser (TUNING.chaser). Returns true when it is gone.
+    chaser(o, dt) {
+      const C = T.chaser,
+        p = this.p,
+        t = this.track;
+      if (!o.state) {
+        if (p.z < o.z || p.tube) return false;
+        o.state = "behind";
+        o.z = p.z - C.startBehind;
+      }
+      if (o.state === "behind") {
+        o.z += (p.v + C.closing) * dt;
+        if (o.z >= p.z + C.ahead) {
+          o.state = "cut";
+          o.cutFrom = o.lane;
+          o.cutTo = clamp(p.sx / (t.roadProfile(o.z).w - 16), -0.85, 0.85);
+          o.cutT = 0;
+        }
+      } else {
+        o.z += C.speedShare * this.stat.speed * dt;
+        if (o.state === "cut") {
+          o.cutT += dt;
+          o.lane = lerp(o.cutFrom, o.cutTo, TR.smooth(o.cutT / C.cut));
+          if (o.cutT >= C.cut) o.state = "ahead";
+        }
+      }
+      if (
+        o.z >= o.until ||
+        (o.state !== "behind" &&
+          (t.segAt(o.z).type !== "flat" || o.z < p.z - 150))
+      ) {
+        o.dead = true;
+        return true;
+      }
+      const w = t.roadProfile(o.z).w - 16;
+      o.x = o.lane * w;
+      o.toX = o.state === "cut" ? o.cutTo * w : undefined;
+      o.y = t.roadSurface(o.z, o.x) - (R - RS);
+      return false;
+    }
+    // A wall crawler (TUNING.crawler): it sweeps the wall about the natural
+    // line once the craft is near. o.toA is where it will be when the craft
+    // gets to it, for anyone watching it move.
+    crawler(o) {
+      const C = T.crawler,
+        p = this.p,
+        t = this.track;
+      if (o.woke === undefined) {
+        if (o.z - p.z > C.wake) return;
+        o.woke = this.playClock;
+      }
+      const since = this.playClock - o.woke,
+        line = t.naturalAngle(o.z),
+        at = (s) => PI / 2 + line + C.sweep * Math.sin(C.rate * s + o.phase),
+        arrive = Math.max(0, o.z - p.z) / Math.max(300, p.v);
+      o.a = at(since);
+      o.toA = at(since + arrive);
+      o.x = RS * Math.cos(o.a);
+      o.y = RS * Math.sin(o.a);
+    }
     // A flying attacker: once the craft is near it runs ahead over the road,
     // swaying, and fires along the road at where the craft is. It leaves at
     // the end of its stretch of road. Returns true when it is gone.
@@ -608,10 +668,24 @@
             ? T.flyer.score
             : o.kind === "mine"
               ? T.traffic.mines.score
-              : 100;
+              : o.kind === "chaser"
+                ? T.chaser.score
+                : o.kind === "crawler"
+                  ? T.crawler.score
+                  : 100;
       this.score += points;
       this.popup(points, o.z, o.x || 0, o.y || 0);
-      if (o.kind === "drone" || o.kind === "flyer") this.kills++;
+      if (["drone", "flyer", "chaser", "crawler"].includes(o.kind)) {
+        this.kills++;
+        // Every so many kills earns a shockwave charge.
+        if (
+          this.kills % T.shock.perKills === 0 &&
+          this.charges < T.shock.maxCharges
+        ) {
+          this.charges++;
+          this.say("SHOCKWAVE +1", "pickup");
+        }
+      }
       this.burst(o.z, o.x || 0, o.y || 0, "#ff9d39", 18);
       this.emit("explode");
     }
@@ -1174,7 +1248,9 @@
         const front = this.shockFront();
         for (const o of this.objects)
           if (!o.dead && o.z >= old - 30 && o.z < front) {
-            if (["drone", "block", "armored", "flyer", "mine"].includes(o.kind))
+            if (
+              ["drone", "block", "armored", "flyer", "mine", "chaser", "crawler"].includes(o.kind)
+            )
               this.destroy(o, true);
             else if (o.kind === "shot") o.dead = true;
           }
@@ -1193,6 +1269,10 @@
           }
         } else if (o.kind === "flyer") {
           if (this.flyer(o, dt)) continue;
+        } else if (o.kind === "chaser") {
+          if (this.chaser(o, dt)) continue;
+        } else if (o.kind === "crawler") {
+          this.crawler(o);
         } else if (o.kind === "shot") {
           this.shot(o, old, dt);
           continue;
@@ -1271,11 +1351,14 @@
           case "block":
           case "armored":
           case "mine":
+          case "crawler":
+          case "chaser":
+            if (o.kind === "chaser" && o.state === "behind") break;
             if (
               !o.used &&
               same &&
               dist <
-                (o.kind === "drone" || o.kind === "mine"
+                (o.kind === "drone" || o.kind === "mine" || o.kind === "crawler"
                   ? T.radius.drone
                   : T.radius.block) &&
               p.h < T.radius.obstacleClearHeight
@@ -1306,7 +1389,8 @@
         for (const o of this.objects) {
           if (
             o.dead ||
-            !["drone", "block", "armored", "flyer", "mine"].includes(o.kind) ||
+            !["drone", "block", "armored", "flyer", "mine", "chaser", "crawler"].includes(o.kind) ||
+            (o.kind === "chaser" && o.state === "behind") ||
             o.z < old - 10 ||
             o.z > b.z + 10
           )
@@ -1316,7 +1400,7 @@
             o.kind === "flyer"
               ? o.awake && Math.abs(b.x - o.x) < T.radius.bulletBlock
               : Math.hypot(b.x - o.x, b.y - o.y) <
-                (o.kind === "drone" || o.kind === "mine"
+                (o.kind === "drone" || o.kind === "mine" || o.kind === "crawler"
                   ? T.radius.bulletDrone
                   : T.radius.bulletBlock)
           ) {

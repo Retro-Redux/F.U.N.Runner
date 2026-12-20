@@ -447,6 +447,38 @@ const TR = (() => {
       hp: 2,
       score: 300,
     },
+    // Chasers: on a long road, one comes up from behind once the craft passes
+    // its mark (a blinking arrow at the foot of the screen shows its side),
+    // overtakes, cuts into the craft's lane `ahead` u in front over `cut` s,
+    // and slows, so the craft must get round it or shoot it down.
+    chaser: {
+      fromCourse: 4, // first campaign course with them (1-based)
+      fromSector: 3, // first endless sector with them (1-based)
+      minFlat: 4500, // u of road it needs
+      everyNthFlat: 2,
+      lead: 400, // u into the road where it is triggered
+      startBehind: 300, // u behind the craft where it appears
+      closing: 500, // u/s faster than the craft while it overtakes
+      ahead: 380, // u in front of the craft where it cuts in
+      cut: 0.6, // s it takes to move into the craft's lane
+      speedShare: 0.72, // of the craft's cruise, once in front
+      hp: 2,
+      score: 400,
+    },
+    // Wall crawlers: in long tunnels, pods that sweep slowly up and down the
+    // tube wall about the natural line once the craft is near.
+    crawler: {
+      fromCourse: 4, // first campaign course with them (1-based)
+      fromSector: 4, // first endless sector with them (1-based)
+      minTube: 4000, // u of tunnel it needs
+      everyNthTube: 2,
+      lead: 1500, // u into the tunnel where it waits
+      wake: 1500, // u ahead of the craft when it starts sweeping
+      sweep: 0.55, // rad either side of the natural line
+      rate: 1.1, // rad/s of its sweep's phase
+      hp: 2,
+      score: 250,
+    },
     // Score numbers that float where points are won: at a kill, a boost pad
     // and a clean pass through a gate. They are only drawn: nothing in the
     // game reads them, and they use no random numbers.
@@ -610,6 +642,7 @@ const TR = (() => {
       // the track and fades, and does no harm.
       visual: 2.0,
       maxCharges: 5,
+      perKills: 5, // every this many kills earns a shockwave charge
     },
     camera: {
       // The craft's size on screen comes from these alone; collision and

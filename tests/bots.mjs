@@ -21,7 +21,7 @@ const FORK_SIDE = 0.5; // share of the road's half-width it aims for there
 const RS_BOT = 84; // the radius the craft rides at in a tunnel (TR.RS)
 const GATE_AIM = 0.6; // share of the room a gate leaves the craft that it aims within
 const HOLD_REACH = 0.95; // rad from the natural line that steering can hold
-const HAZARDS = ["block", "armored", "drone", "gate", "mine"];
+const HAZARDS = ["block", "armored", "drone", "gate", "mine", "crawler", "chaser"];
 const ROAD_ROOM = 75; // u kept from the centre of a road obstacle
 const SHOT_ROOM = 45; // u kept from the line of a flyer's shot
 // How hard the pilot steers. In a tunnel: `angle` per rad it is from where

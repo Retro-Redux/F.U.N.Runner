@@ -1170,6 +1170,22 @@
         this.text(f.text, x, y + 2, `rgba(18,31,46,${show})`, S.size, "center");
         this.text(f.text, x, y, `rgba(244,212,117,${show})`, S.size, "center");
       }
+      // A chaser coming up from behind: a blinking arrow at the foot of the
+      // view on its side.
+      for (const o of game.objects)
+        if (o.kind === "chaser" && o.state === "behind" && !o.dead) {
+          if (Math.floor(game.clock * 6) % 2) continue;
+          const side = Math.sign(o.lane) || 1,
+            cx = 320 + side * 230,
+            cy = 330,
+            L = TR.TUNING.look;
+          this.poly(
+            [cx - 16, cy + 6, cx, cy - 14, cx + 16, cy + 6, cx, cy - 2],
+            L.enemyFire,
+            L.outline,
+          );
+          this.text("!", cx, cy - 34, L.enemyFire, 2, "center");
+        }
       if (game.flash > 0)
         this.rect(0, 0, W, H, "rgba(243,64,32," + game.flash * 0.45 + ")");
       if (game.mode === "service") {
