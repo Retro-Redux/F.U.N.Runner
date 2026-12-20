@@ -388,7 +388,7 @@
         px = at.x - this.cam.x - this.cam.dx * CAM.distance + p.sx,
         py = at.y - this.cam.y - this.cam.dy * CAM.distance + p.sy;
       this.camX = game.camX + px * this.c - py * this.s - px;
-      this.camY = 48 - game.camLift + px * this.s + py * this.c - py;
+      this.camY = CAM.eyeY - game.camLift + px * this.s + py * this.c - py;
       // Reduced motion: no shake and a fixed zoom.
       const shake = game.calm ? 0 : game.shake * (1 - this.service);
       this.shx = shake * Math.sin(game.clock * 78);
@@ -429,7 +429,7 @@
           px = lerp(320, 181, this.service) + X * k,
           py =
             lerp(
-              165 + ((this.game.p.sy - this.camY) * CAM.focal) / CAM.distance,
+              CAM.horizon + ((this.game.p.sy - this.camY) * CAM.focal) / CAM.distance,
               208,
               this.service,
             ) +
@@ -444,7 +444,7 @@
             this.service,
           ),
           lerp(
-            165 + (xx * this.s + yy * this.c - this.camY) * old,
+            CAM.horizon + (xx * this.s + yy * this.c - this.camY) * old,
             py,
             this.service,
           ),
@@ -456,7 +456,7 @@
       const k = this.f / d;
       return [
         320 + this.shx + (xx * this.c - yy * this.s - this.camX) * k,
-        165 + this.shy + (xx * this.s + yy * this.c - this.camY) * k,
+        CAM.horizon + this.shy + (xx * this.s + yy * this.c - this.camY) * k,
         k,
         d,
       ];
@@ -734,17 +734,19 @@
         g = this.g;
       let near = t.segAt(p.z),
         far = t.segAt(p.z + 3000);
+      // The backdrop sits on the camera's horizon row.
+      const hz = CAM.horizon - 3;
       this.rect(0, 0, W, H, th.sky);
-      this.rect(0, 162, W, H - 162, th.land);
+      this.rect(0, hz, W, H - hz, th.land);
       this.poly(
         [
           0, 162, 0, 128, 47, 104, 98, 134, 142, 118, 208, 151, 258, 111, 300,
           136, 355, 99, 410, 145, 474, 115, 550, 143, 605, 104, 640, 133, 640,
           162,
-        ],
+        ].map((v, i) => (i % 2 ? v - 162 + hz : v)),
         th.mount,
       );
-      this.rect(0, 160, W, 4, th.horizon);
+      this.rect(0, hz - 2, W, 4, th.horizon);
       const end = Math.min(t.len + 1200, this.camZ + 3400);
       let zs = [this.service ? p.z - 470 : this.camZ + 26];
       const step = 48;

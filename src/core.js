@@ -264,6 +264,10 @@ const TR = (() => {
     },
     // How the craft's body shows the steering. Drawn only: nothing that
     // decides a run reads it. Angles in rad.
+    // The craft's drawn shape. Drawn only: collision uses track units.
+    craft: {
+      height: 0.7, // share of the modelled height: lower is a flatter craft
+    },
     body: {
       rollSteer: 0.28, // roll into the turn at full steer
       rollRoad: 0.0004, // more roll per u/s of sideways speed on the road
@@ -526,17 +530,26 @@ const TR = (() => {
     },
     camera: {
       // The craft's size on screen comes from these alone; collision and
-      // pickup radii are in track units and do not change with them. At 148
-      // the Vector spans about a third of the screen width, as measured from
-      // the reference footage.
-      distance: 148, // u from the camera to the craft
+      // pickup radii are in track units and do not change with them. Set so
+      // that, on a tube floor, the Vector spans about 0.22 of the screen
+      // width with its centre 0.83 of the way down the play area, and the
+      // tube's far end sits 0.28 down, as in the reference footage before
+      // its craft gets fins. Further back with a longer lens than before, so
+      // the craft is smaller while things ahead of it are no smaller.
+      distance: 260, // u from the camera to the craft
+      // Height of the eye, in u below the tube's centre line (the floor is
+      // R below it), before it follows the craft up a wall or a jump.
+      eyeY: 0,
+      // Screen row (px) of the point the camera looks straight at. Above the
+      // middle of the play area, the view looks down the tube from above.
+      horizon: 126,
       // Projection scale in px, by speed: zoomed in a little at a standstill,
       // `focal` at cruise, and a clearly wider view at full boost, easing
       // between them as the speed changes. Things ahead are never drawn
       // smaller than at `focal` (cruise) or `boostFocal` (boost).
-      restFocal: 430,
-      focal: 415,
-      boostFocal: 355,
+      restFocal: 538,
+      focal: 519,
+      boostFocal: 444,
       rollRate: 7, // 1/s follow rates
       flatRoll: 0.28, // share of the craft's bank the camera rolls on flats
       // The view follows the craft sideways at this rate: low enough that
@@ -552,8 +565,8 @@ const TR = (() => {
       liftFollow: 0.5, // share of jump height followed
       // With a level camera the view shifts toward the craft in a tube by
       // these shares of its sideways position and its height above the floor.
-      tubeSideFollow: 0.47,
-      tubeLiftFollow: 0.65,
+      tubeSideFollow: 0.3,
+      tubeLiftFollow: 0.3,
     },
     track: {
       naturalSpeed: 1200, // u/s; the cruise speed the natural line is flown at

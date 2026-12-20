@@ -313,6 +313,10 @@
         }
       }
     }
+    // A lower profile: every height is scaled, widths and lengths are not.
+    const tall = TR.TUNING.craft.height;
+    if (tall !== 1)
+      for (const f of faces) for (const v of f.p) v[1] *= tall;
     return faces;
   }
   Object.assign(TR, { mesh, smooth });

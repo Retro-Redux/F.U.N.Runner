@@ -265,6 +265,10 @@ const TR = (() => {
     },
     // How the craft's body shows the steering. Drawn only: nothing that
     // decides a run reads it. Angles in rad.
+    // The craft's drawn shape. Drawn only: collision uses track units.
+    craft: {
+      height: 0.7, // share of the modelled height: lower is a flatter craft
+    },
     body: {
       rollSteer: 0.28, // roll into the turn at full steer
       rollRoad: 0.0004, // more roll per u/s of sideways speed on the road
@@ -527,17 +531,26 @@ const TR = (() => {
     },
     camera: {
       // The craft's size on screen comes from these alone; collision and
-      // pickup radii are in track units and do not change with them. At 148
-      // the Vector spans about a third of the screen width, as measured from
-      // the reference footage.
-      distance: 148, // u from the camera to the craft
+      // pickup radii are in track units and do not change with them. Set so
+      // that, on a tube floor, the Vector spans about 0.22 of the screen
+      // width with its centre 0.83 of the way down the play area, and the
+      // tube's far end sits 0.28 down, as in the reference footage before
+      // its craft gets fins. Further back with a longer lens than before, so
+      // the craft is smaller while things ahead of it are no smaller.
+      distance: 260, // u from the camera to the craft
+      // Height of the eye, in u below the tube's centre line (the floor is
+      // R below it), before it follows the craft up a wall or a jump.
+      eyeY: 0,
+      // Screen row (px) of the point the camera looks straight at. Above the
+      // middle of the play area, the view looks down the tube from above.
+      horizon: 126,
       // Projection scale in px, by speed: zoomed in a little at a standstill,
       // `focal` at cruise, and a clearly wider view at full boost, easing
       // between them as the speed changes. Things ahead are never drawn
       // smaller than at `focal` (cruise) or `boostFocal` (boost).
-      restFocal: 430,
-      focal: 415,
-      boostFocal: 355,
+      restFocal: 538,
+      focal: 519,
+      boostFocal: 444,
       rollRate: 7, // 1/s follow rates
       flatRoll: 0.28, // share of the craft's bank the camera rolls on flats
       // The view follows the craft sideways at this rate: low enough that
@@ -553,8 +566,8 @@ const TR = (() => {
       liftFollow: 0.5, // share of jump height followed
       // With a level camera the view shifts toward the craft in a tube by
       // these shares of its sideways position and its height above the floor.
-      tubeSideFollow: 0.47,
-      tubeLiftFollow: 0.65,
+      tubeSideFollow: 0.3,
+      tubeLiftFollow: 0.3,
     },
     track: {
       naturalSpeed: 1200, // u/s; the cruise speed the natural line is flown at
@@ -3524,6 +3537,10 @@ const TR = (() => {
         }
       }
     }
+    // A lower profile: every height is scaled, widths and lengths are not.
+    const tall = TR.TUNING.craft.height;
+    if (tall !== 1)
+      for (const f of faces) for (const v of f.p) v[1] *= tall;
     return faces;
   }
   Object.assign(TR, { mesh, smooth });
@@ -3919,7 +3936,7 @@ const TR = (() => {
         px = at.x - this.cam.x - this.cam.dx * CAM.distance + p.sx,
         py = at.y - this.cam.y - this.cam.dy * CAM.distance + p.sy;
       this.camX = game.camX + px * this.c - py * this.s - px;
-      this.camY = 48 - game.camLift + px * this.s + py * this.c - py;
+      this.camY = CAM.eyeY - game.camLift + px * this.s + py * this.c - py;
       // Reduced motion: no shake and a fixed zoom.
       const shake = game.calm ? 0 : game.shake * (1 - this.service);
       this.shx = shake * Math.sin(game.clock * 78);
@@ -3960,7 +3977,7 @@ const TR = (() => {
           px = lerp(320, 181, this.service) + X * k,
           py =
             lerp(
-              165 + ((this.game.p.sy - this.camY) * CAM.focal) / CAM.distance,
+              CAM.horizon + ((this.game.p.sy - this.camY) * CAM.focal) / CAM.distance,
               208,
               this.service,
             ) +
@@ -3975,7 +3992,7 @@ const TR = (() => {
             this.service,
           ),
           lerp(
-            165 + (xx * this.s + yy * this.c - this.camY) * old,
+            CAM.horizon + (xx * this.s + yy * this.c - this.camY) * old,
             py,
             this.service,
           ),
@@ -3987,7 +4004,7 @@ const TR = (() => {
       const k = this.f / d;
       return [
         320 + this.shx + (xx * this.c - yy * this.s - this.camX) * k,
-        165 + this.shy + (xx * this.s + yy * this.c - this.camY) * k,
+        CAM.horizon + this.shy + (xx * this.s + yy * this.c - this.camY) * k,
         k,
         d,
       ];
@@ -4265,17 +4282,19 @@ const TR = (() => {
         g = this.g;
       let near = t.segAt(p.z),
         far = t.segAt(p.z + 3000);
+      // The backdrop sits on the camera's horizon row.
+      const hz = CAM.horizon - 3;
       this.rect(0, 0, W, H, th.sky);
-      this.rect(0, 162, W, H - 162, th.land);
+      this.rect(0, hz, W, H - hz, th.land);
       this.poly(
         [
           0, 162, 0, 128, 47, 104, 98, 134, 142, 118, 208, 151, 258, 111, 300,
           136, 355, 99, 410, 145, 474, 115, 550, 143, 605, 104, 640, 133, 640,
           162,
-        ],
+        ].map((v, i) => (i % 2 ? v - 162 + hz : v)),
         th.mount,
       );
-      this.rect(0, 160, W, 4, th.horizon);
+      this.rect(0, hz - 2, W, 4, th.horizon);
       const end = Math.min(t.len + 1200, this.camZ + 3400);
       let zs = [this.service ? p.z - 470 : this.camZ + 26];
       const step = 48;
