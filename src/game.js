@@ -1053,6 +1053,16 @@
       const old = p.z;
       p.z += p.v * dt;
       this.takeFork(old);
+      // Set pieces are called out once, a little before they begin.
+      for (const o of this.objects)
+        if (
+          o.kind === "callout" &&
+          !o.used &&
+          p.z >= o.z - T.callout.lead
+        ) {
+          o.used = true;
+          this.say(o.text);
+        }
       this.time -= dt;
       this.score += p.v * dt * 0.025;
       // Camera. In a tube, camRollFactor chooses between rolling with the

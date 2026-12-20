@@ -304,6 +304,8 @@ const TR = (() => {
     },
     // How the craft's body shows the steering. Drawn only: nothing that
     // decides a run reads it. Angles in rad.
+    // A set piece is called out at the top of the screen this far before it.
+    callout: { lead: 1500 }, // u
     // The sign over the road before a fork: a panel for each branch.
     forkSign: {
       lead: 700, // u before the split

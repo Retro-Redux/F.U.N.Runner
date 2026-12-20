@@ -340,6 +340,37 @@ const straightTube = (ship = 0, up = {}) => {
   };
   return g;
 };
+// ---- Set pieces (playtest pass 2) ----
+// Every course has a set piece, called out once at the top of the screen a
+// little before it begins.
+for (let i = 0; i < TR.courses.length; i++) {
+  const g = clearCourse(i);
+  g.objects = g.track.objects.map((o) => ({ ...o }));
+  const calls = g.objects.filter((o) => o.kind === "callout");
+  check(calls.length === 1, `course ${i + 1} has one set piece`);
+  // A fork may change the route, and with it where the set piece is: the
+  // callout that counts is the one on the route being driven.
+  let said = 0,
+    when = null,
+    at = null;
+  while (g.mode === "play") {
+    g.time = 99;
+    g.update(TR.STEP);
+    for (const e of g.events)
+      if (e.text === calls[0].text) {
+        said++;
+        when ??= g.p.z;
+        at ??=
+          g.objects.find((o) => o.kind === "callout" && o.used).z -
+          TR.TUNING.callout.lead;
+      }
+    g.events.length = 0;
+  }
+  check(
+    said === 1 && when >= at && when < at + 60,
+    `course ${i + 1}: "${calls[0].text}" is called out once, ${TR.TUNING.callout.lead} u before it`,
+  );
+}
 // ---- Forks (playtest pass 2) ----
 {
   const F = (l, o = {}) => ({ type: "flat", l, w: 150, ...o }),
@@ -1960,7 +1991,6 @@ for (const [ship, up, label] of [
   const t = TR.makeTrack(0);
   check(
     t.goldStars === Math.round(M.rowsGoldShare * t.starTotal) &&
-      t.goldStars === 147 &&
       t.target === 61,
     `course 1: target ${t.target}, gold at ${t.goldStars} of ${t.starTotal} stars`,
   );

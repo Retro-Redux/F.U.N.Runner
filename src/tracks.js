@@ -100,6 +100,8 @@
   const O = (z, lane = 0, kind = "block") => [kind, z, lane];
   const G = (z, lane = 0) => ["gate", z, lane];
   const Q = (z, lane = 0) => ["shock", z, lane];
+  // A set piece's name, called out at the top of the screen before it.
+  const C = (z, text) => ["callout", z, text];
   // Campaign courses, written in full as parts (see makeRoutes): shared
   // stretches and forks. Lengths in u; turns and climbs in degrees.
   //   road / tube (l, turn, climb, more): a stretch that turns its heading by
@@ -206,8 +208,18 @@
           },
         },
         {
+          // Set piece: the boost ladder, pad after pad over the hill.
           segs: [...hill(road, 4800, 10), road(1600)],
-          events: [A(300, 0, 8), A(2600, 0, 8), B(4200, 0)],
+          events: [
+            C(300, "BOOST LADDER"),
+            B(400, 0),
+            A(600, 0, 6),
+            B(1300, 0),
+            B(2200, 0),
+            A(2600, 0, 8),
+            B(3100, 0),
+            B(4000, 0),
+          ],
         },
         {
           segs: [
@@ -283,13 +295,18 @@
           ],
         },
         {
+          // Set piece: a chain of pads all the way round the flyover.
           segs: flyover(5600, 270),
           events: [
+            C(200, "FLYOVER"),
             B(300, 0),
             A(900, 0, 8, 0.4),
-            B(2400, 0.4),
+            B(1200, 0.2),
+            B(2100, 0.4),
+            B(3000, 0.2),
             A(3600, 0.3, 8, -0.3),
-            B(5400, 0),
+            B(3900, 0),
+            B(4800, 0),
             D(7000, 0.4, 2),
             B(9000, 0),
             A(10400, 0, 8),
@@ -395,8 +412,16 @@
           },
         },
         {
+          // Set piece: a convoy of armoured trucks down through the dip.
           segs: [...dip(road, 6000, 10), road(1200)],
-          events: [B(1000, 0), A(2500, 0, 8), D(4200, -0.3, 2)],
+          events: [
+            C(300, "CONVOY"),
+            O(1600, -0.6, "armored"),
+            O(2300, 0.6, "armored"),
+            A(2500, 0, 8),
+            O(3000, -0.6, "armored"),
+            B(5200, 0),
+          ],
         },
         {
           segs: [
@@ -488,11 +513,14 @@
           events: [B(800, 0), A(2000, 0, 8, 0.6), D(5200, 0.5, 2), A(7600, 0, 8)],
         },
         {
+          // Set piece: a slalom of gates on alternate sides of the tunnel.
           segs: [tube(5000, -60), road(2500, 30), tube(5000, 55), road(2400)],
           events: [
+            C(0, "GATE SLALOM"),
             A(400, 0, 8, -0.5),
-            B(1500, -0.5),
-            G(2600, -0.5),
+            G(1100, -0.5),
+            G(1900, 0.5),
+            G(2700, -0.5),
             A(3300, -0.5, 10, 1.2),
             D(6000, 0.3, 2),
             A(7800, 0, 9, 0.6),
@@ -590,8 +618,13 @@
             O(15400, 0.4, "armored"),
             A(16800, 0, 8, 0.4),
             B(20000, 0.3),
+            // Set piece: the ridge run, between two lines of drones over the
+            // highest crest, with a pad at the top to fly down the far side.
+            C(21300, "RIDGE RUN"),
+            D(22400, 0.65, 3),
+            D(22400, -0.65, 3),
             A(22500, 0, 8),
-            D(24500, -0.3, 2),
+            B(23500, 0.35),
             A(26800, 0, 8),
           ],
         },
@@ -692,8 +725,13 @@
             O(5600, 0.4, "armored"),
             Q(6400, 0),
             A(7400, 0, 8),
-            G(11000, 0.5),
-            A(11600, 0.5, 9, -0.5),
+            // Set piece: the gauntlet, everything at once in the last tunnel.
+            C(9000, "GAUNTLET"),
+            G(10000, -0.4),
+            D(10600, -0.3, 2),
+            O(11200, 0.5, "armored"),
+            G(12100, -0.3),
+            A(12400, -0.3, 9, 0.5),
             A(14000, 0, 6),
           ],
         },
@@ -757,9 +795,9 @@
   // BEGIN LIMITS (written by `node tools/limits.mjs --write`; do not edit by hand)
   const LIMITS = {
     campaign: [
-      [61, 57, 61, 53, 59, 58],
-      [51, 49, 51, 44, 49, 46],
-      [71, 65, 70, 62, 69, 67],
+      [59, 57, 60, 55, 58, 58],
+      [50, 49, 50, 46, 47, 46],
+      [70, 65, 70, 64, 69, 67],
     ],
     endless: [
       [57, 63, 52, 52, 57, 57, 58, 57, 57, 56, 53, 54],
@@ -1262,6 +1300,10 @@
     };
     for (const [kind, z, lane, n = 1] of def.events) {
       if (kind === "stars") continue;
+      if (kind === "callout") {
+        track.objects.push({ kind, z, text: lane, env: track.segAt(z).type });
+        continue;
+      }
       // None where an exit funnel leaves no room, and none counted toward
       // the line.
       if (
