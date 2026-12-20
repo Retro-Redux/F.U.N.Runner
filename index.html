@@ -405,6 +405,34 @@ const TR = (() => {
       stripe: 60, // u long each
       steel: "#8d99a3",
     },
+    // First-time banners: the first time each kind of thing comes within
+    // `lead` u ahead, play stops (the clock too) and a banner says what it
+    // is. It can be put away after `minShow` s. Each shows once, ever; the
+    // TIPS option turns them off, and turning it on again shows them anew.
+    // Only the browser's frame loop asks for them, so scripted runs never
+    // stop.
+    tips: {
+      lead: 900,
+      minShow: 0.6,
+      // [kind of thing, title, what to do]. A chaser counts once it is
+      // coming up from behind; signs stand for the stretch they warn of.
+      topics: [
+        ["star", "STARS", "FLY THROUGH THEM. MEET THE TARGET FOR A BONUS."],
+        ["boost", "BOOST PADS", "HYPERSPEED. TAKE THE NEXT ONE IN TIME TO CHAIN IT."],
+        ["block", "BARRIERS", "SHOOT THEM OR STEER AROUND THEM."],
+        ["drone", "DRONES", "THEY BLINK BEFORE CHANGING LANE. SHOOT THEM."],
+        ["armored", "ARMORED TRUCKS", "LASERS DO NOT HURT THEM. STEER AROUND."],
+        ["gate", "GATES", "ONLY THE OPENING IS SAFE."],
+        ["flyer", "FLYERS", "A PINK LINE MARKS WHERE EACH SHOT LANDS."],
+        ["mine", "MINES", "A TRUCK FLASHES ITS LIGHTS BEFORE IT DROPS ONE."],
+        ["chaser", "CHASERS", "THE ARROW SHOWS ONE BEHIND. IT CUTS IN AHEAD."],
+        ["crawler", "WALL CRAWLERS", "THEY SWEEP ACROSS THE TUNNEL WALL."],
+        ["shock", "SHOCKWAVE", "PICK IT UP. X OR SHIFT CLEARS THE WAY AHEAD."],
+        ["forksign", "FORK AHEAD", "KEEP LEFT OR RIGHT TO PICK A ROUTE."],
+        ["narrowsign", "NARROW TUNNEL", "LESS ROOM TO PASS. STAY ON YOUR LINE."],
+        ["worksign", "ROAD WORKS", "KEEP TO THE CLEAR LANE OR LOSE SPEED."],
+      ],
+    },
     // Tunnel mouths. Drawn only: nothing in a run reads them.
     mouth: {
       // An open roof of ribs over the road either side of each mouth.
@@ -2858,6 +2886,10 @@ const TR = (() => {
       this.mouse = TR.safeRead("tr2-mouse", false);
       // Reduced motion: no zoom changes, no shake, no speed lines.
       this.calm = TR.safeRead("tr2-calm", false);
+      // First-time banners, and the kinds already explained.
+      this.tips = TR.safeRead("tr2-tips", true);
+      this.tipsSeen = TR.safeRead("tr2-tips-seen", []);
+      this.tip = null;
       // The stick's deadzone, kept inside its allowed range.
       this.deadzone = TR.clamp(
         Number(TR.safeRead("tr2-deadzone", T.input.deadzone)) ||
@@ -3132,7 +3164,10 @@ const TR = (() => {
         else if (i === 4) {
           this.mode = "sounds";
           this.selection = 0;
-        } else this.back();
+        } else if (i === 5) this.toggle("tips");
+        else this.back();
+      } else if (this.mode === "tip") {
+        this.closeTip();
       } else if (this.mode === "sounds") {
         // Play the sound by name; the last item goes back.
         if (i < TR.SOUNDS.length) this.emit(TR.SOUNDS[i][1]);
@@ -3164,6 +3199,45 @@ const TR = (() => {
     toggle(k) {
       this[k] = !this[k];
       TR.safeWrite("tr2-" + k, this[k]);
+      // Turning the banners back on shows them all again.
+      if (k === "tips" && this.tips) {
+        this.tipsSeen = [];
+        TR.safeWrite("tr2-tips-seen", []);
+      }
+    }
+    // A first-time banner, if something not yet explained is coming: play
+    // stops until it is put away. Called by the browser's frame loop only.
+    checkTip() {
+      if (this.mode !== "play" || !this.tips) return false;
+      const p = this.p,
+        L = T.tips.lead;
+      for (const [kind, title, text] of T.tips.topics) {
+        if (this.tipsSeen.includes(kind)) continue;
+        const near = this.objects.some(
+          (o) =>
+            o.kind === kind &&
+            !o.dead &&
+            !o.used &&
+            (kind === "chaser"
+              ? o.state === "behind"
+              : o.z - p.z >= 0 && o.z - p.z <= L),
+        );
+        if (!near) continue;
+        this.tip = { kind, title, text };
+        this.tipT = 0;
+        this.mode = "tip";
+        this.tipsSeen = [...this.tipsSeen, kind];
+        TR.safeWrite("tr2-tips-seen", this.tipsSeen);
+        this.emit("select");
+        return true;
+      }
+      return false;
+    }
+    closeTip() {
+      if (this.mode !== "tip" || this.tipT < T.tips.minShow) return false;
+      this.mode = "play";
+      this.tip = null;
+      return true;
     }
     // Left and right on the options screen change the stick deadzone by one
     // step and stop at the ends; pressing the item steps up and wraps round.
@@ -3208,7 +3282,7 @@ const TR = (() => {
     move(d) {
       const n = {
         menu: 4,
-        options: 6,
+        options: 7,
         sounds: TR.SOUNDS.length + 1,
         service: 6,
         paused: 3,
@@ -3764,6 +3838,11 @@ const TR = (() => {
       this.stepDt = dt;
       control = clamp(+control || 0, -1, 1);
       this.clock += dt;
+      // A first-time banner: everything waits, the clock included.
+      if (this.mode === "tip") {
+        this.tipT += dt;
+        return;
+      }
       if (this.mode === "service") {
         this.serviceT += dt;
         const approach = TR.smooth(this.serviceT / 0.95);
@@ -5422,11 +5501,11 @@ const TR = (() => {
       this.line(96, 72, 530, 72, "#cf9f60", 3);
       this.text(title, 320, 96, "#f4cd7c", 3, "center");
       this.text(sub, 320, 133, "#c2d2d1", 1, "center");
-      // Five or six items fit by starting higher and sitting closer together.
-      const many = Math.max(0, Math.min(2, items.length - 4));
-      const top = [175, 150, 146][many],
-        gap = [43, 38, 32][many],
-        tall = [36, 32, 28][many];
+      // Five to seven items fit by starting higher and sitting closer together.
+      const many = Math.max(0, Math.min(3, items.length - 4));
+      const top = [175, 150, 146, 144][many],
+        gap = [43, 38, 32, 27][many],
+        tall = [36, 32, 28, 24][many];
       items.forEach((s, i) =>
         this.btn(
           s.label,
@@ -7024,6 +7103,23 @@ const TR = (() => {
         this.text(Math.ceil(game.count), 318, 150, "#f4d475", 9, "center");
       }
     }
+    // A first-time banner across the view: what the thing is, and what to
+    // do about it. The world stays frozen behind it.
+    tipBanner(game) {
+      const t = game.tip;
+      if (!t) return;
+      const y = 118;
+      this.g.globalAlpha = 0.88;
+      this.rect(60, y, 520, 92, "#101c2b");
+      this.g.globalAlpha = 1;
+      this.line(60, y, 580, y, "#f4d475", 2);
+      this.line(60, y + 92, 580, y + 92, "#f4d475", 2);
+      this.text("NEW", 320, y + 8, "#9db6bf", 1, "center");
+      this.text(t.title, 320, y + 20, "#f4d475", 3, "center");
+      this.text(t.text, 320, y + 52, "#f2e7ce", 1, "center");
+      if (game.tipT >= TR.TUNING.tips.minShow && Math.floor(game.clock * 2.5) % 2 === 0)
+        this.text("PRESS FIRE TO GO ON", 320, y + 72, "#85eadf", 1, "center");
+    }
     render(game) {
       this.buttons = [];
       if (game.mode === "menu") this.menu(game);
@@ -7056,11 +7152,18 @@ const TR = (() => {
               game.action(4);
             },
           },
+          {
+            label: "TIPS " + (game.tips ? "ON" : "OFF"),
+            action: () => game.toggle("tips"),
+          },
           { label: "BACK", action: () => game.back() },
         ]);
       } else if (game.mode === "sounds") {
         this.background(game);
         this.soundTest(game);
+      } else if (game.mode === "tip") {
+        this.world(game);
+        this.tipBanner(game);
       } else if (game.mode === "retry") {
         this.world(game);
         this.overlay(
@@ -7357,6 +7460,12 @@ const TR = (() => {
       game.toggle("sound");
       return;
     }
+    // A first-time banner: fire, Enter, Space or Escape puts it away.
+    if (game.mode === "tip") {
+      if (["Enter", "Space", "KeyZ", "Escape", "KeyP"].includes(k))
+        game.closeTip();
+      return;
+    }
     if (k === "Escape" || k === "KeyP") {
       if (["play", "countdown", "paused"].includes(game.mode)) game.pause();
       else if (["garage", "options", "sounds", "map"].includes(game.mode)) game.back();
@@ -7405,6 +7514,10 @@ const TR = (() => {
     audio.init();
     const [x, y] = coord(e);
     pointer = x;
+    if (game.mode === "tip") {
+      game.closeTip();
+      return;
+    }
     if (game.mode === "play") {
       if (e.button === 2) game.shock();
       else {
@@ -7482,7 +7595,9 @@ const TR = (() => {
     };
     const hit = (k) => now[k] && !pad.was[k];
     if (Object.values(now).some(Boolean)) audio.init();
-    if (hit("pause")) pauseOrBack();
+    if (game.mode === "tip") {
+      if (hit("confirm") || hit("back") || hit("pause")) game.closeTip();
+    } else if (hit("pause")) pauseOrBack();
     else if (game.mode === "play") {
       pad.digital = down(14) || down(15);
       pad.steer = down(14) ? -1 : down(15) ? 1 : TR.deadzone(x, game.deadzone);
@@ -7518,6 +7633,8 @@ const TR = (() => {
     else steer.drop("mouse");
     if (pad.connected) steer.report("pad", pad.steer);
     else steer.drop("pad");
+    // Something new ahead: a banner says what it is, and play waits.
+    game.checkTip();
     const control = steer.control,
       // The mouse and the stick steer by degrees; keys and the d-pad do not.
       analog =

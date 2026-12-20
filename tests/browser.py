@@ -120,6 +120,18 @@ def main():
         # Launch and wait out the countdown.
         page.keyboard.press("Enter")
         page.wait_for_timeout(3100)
+        # The first star brings up its first-time banner: play waits until
+        # it is put away, then goes on. The rest of this run has them off.
+        assert mode() == "tip", mode()
+        assert page.evaluate("__tr.game.tip.kind") == "star"
+        clock = page.evaluate("__tr.game.time")
+        page.wait_for_timeout(700)
+        assert page.evaluate("__tr.game.time") == clock
+        shot("tip")
+        page.keyboard.press("Enter")
+        assert mode() == "play"
+        page.evaluate("__tr.game.tips = false")
+        page.wait_for_timeout(100)
         assert mode() == "play"
         shot("race")
 

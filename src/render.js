@@ -381,11 +381,11 @@
       this.line(96, 72, 530, 72, "#cf9f60", 3);
       this.text(title, 320, 96, "#f4cd7c", 3, "center");
       this.text(sub, 320, 133, "#c2d2d1", 1, "center");
-      // Five or six items fit by starting higher and sitting closer together.
-      const many = Math.max(0, Math.min(2, items.length - 4));
-      const top = [175, 150, 146][many],
-        gap = [43, 38, 32][many],
-        tall = [36, 32, 28][many];
+      // Five to seven items fit by starting higher and sitting closer together.
+      const many = Math.max(0, Math.min(3, items.length - 4));
+      const top = [175, 150, 146, 144][many],
+        gap = [43, 38, 32, 27][many],
+        tall = [36, 32, 28, 24][many];
       items.forEach((s, i) =>
         this.btn(
           s.label,
@@ -1983,6 +1983,23 @@
         this.text(Math.ceil(game.count), 318, 150, "#f4d475", 9, "center");
       }
     }
+    // A first-time banner across the view: what the thing is, and what to
+    // do about it. The world stays frozen behind it.
+    tipBanner(game) {
+      const t = game.tip;
+      if (!t) return;
+      const y = 118;
+      this.g.globalAlpha = 0.88;
+      this.rect(60, y, 520, 92, "#101c2b");
+      this.g.globalAlpha = 1;
+      this.line(60, y, 580, y, "#f4d475", 2);
+      this.line(60, y + 92, 580, y + 92, "#f4d475", 2);
+      this.text("NEW", 320, y + 8, "#9db6bf", 1, "center");
+      this.text(t.title, 320, y + 20, "#f4d475", 3, "center");
+      this.text(t.text, 320, y + 52, "#f2e7ce", 1, "center");
+      if (game.tipT >= TR.TUNING.tips.minShow && Math.floor(game.clock * 2.5) % 2 === 0)
+        this.text("PRESS FIRE TO GO ON", 320, y + 72, "#85eadf", 1, "center");
+    }
     render(game) {
       this.buttons = [];
       if (game.mode === "menu") this.menu(game);
@@ -2015,11 +2032,18 @@
               game.action(4);
             },
           },
+          {
+            label: "TIPS " + (game.tips ? "ON" : "OFF"),
+            action: () => game.toggle("tips"),
+          },
           { label: "BACK", action: () => game.back() },
         ]);
       } else if (game.mode === "sounds") {
         this.background(game);
         this.soundTest(game);
+      } else if (game.mode === "tip") {
+        this.world(game);
+        this.tipBanner(game);
       } else if (game.mode === "retry") {
         this.world(game);
         this.overlay(

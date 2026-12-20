@@ -1884,11 +1884,11 @@ for (const [ship, up, label] of [
     );
   }
   delete stored["tr2-deadzone"];
-  // The options screen has five items, all inside its panel.
+  // The options screen has seven items, all inside its panel.
   const o = new TR.Game();
   o.mode = "options";
   o.move(-1);
-  check(o.selection === 5, "the options screen has six items");
+  check(o.selection === 6, "the options screen has seven items");
   // The sound test: every sound by name; pressing one plays it.
   o.selection = 4;
   o.action(4);
@@ -1934,10 +1934,10 @@ for (const [ship, up, label] of [
   renderer.render(o);
   const buttons = renderer.buttons;
   check(
-    buttons.length === 6 &&
+    buttons.length === 7 &&
       buttons.every((b, i) => b.y >= 140 && b.y + b.h <= 334) &&
       buttons.every((b, i) => !i || b.y >= buttons[i - 1].y + buttons[i - 1].h),
-    "its six buttons fit the panel without touching",
+    "its seven buttons fit the panel without touching",
   );
 }
 // 7. The clock shows tenths of a second.
@@ -3781,5 +3781,81 @@ for (let i = 0; i < TR.courses.length + 3; i++) {
       `course 3: ${name} spends ${(rough * TR.STEP).toFixed(2)} s of ${(zone * TR.STEP).toFixed(2)} s in the zone on the rough`,
     );
   }
+}
+// First-time banners: the first time each kind of thing comes near, play
+// stops with a banner saying what it is. Asked for by the frame loop only.
+{
+  const P = TR.TUNING.tips;
+  delete stored["tr2-tips"];
+  delete stored["tr2-tips-seen"];
+  const g = new TR.Game();
+  check(g.tips === true && g.tipsSeen.length === 0, "banners are on by default, none yet seen");
+  g.newRun(false);
+  g.index = 1;
+  g.loadTrack();
+  g.mode = "play";
+  g.time = 50;
+  // Driven by the frame loop's order: a banner check, then a step.
+  const frame = (n = 1) => {
+    for (let i = 0; i < n; i++) {
+      g.checkTip();
+      g.update(TR.STEP, 0, false);
+    }
+  };
+  frame();
+  check(g.mode === "tip" && g.tip.kind === "star", "the first star ahead brings up its banner");
+  const held = [g.time, g.p.z, g.clock];
+  frame(60);
+  check(
+    g.mode === "tip" && g.time === held[0] && g.p.z === held[1],
+    "while it shows, play and the race clock wait",
+  );
+  g.tipT = 0;
+  check(!g.closeTip() && g.mode === "tip", `it cannot be put away in its first ${P.minShow} s`);
+  g.tipT = P.minShow;
+  g.action();
+  check(g.mode === "play" && g.tip === null, "then fire puts it away and play goes on");
+  check(
+    JSON.parse(stored["tr2-tips-seen"]).includes("star"),
+    "a banner seen is remembered",
+  );
+  // Each kind shows once; on to the next new thing.
+  const shown = ["star"];
+  let guard = 0;
+  while (g.mode !== "service" && guard++ < 120 * 120) {
+    g.time = 50;
+    if (g.mode === "tip") {
+      shown.push(g.tip.kind);
+      g.tipT = P.minShow;
+      g.closeTip();
+    }
+    frame();
+  }
+  check(
+    new Set(shown).size === shown.length && shown.includes("boost") && shown.includes("gate"),
+    `course 2 explains each new thing once (${shown.join(", ")})`,
+  );
+  check(
+    P.topics.every(([, title, text]) => title.length <= 16 && text.length <= 52),
+    "every banner fits its panel",
+  );
+  // A fresh game remembers them; switching banners off and on again
+  // shows them all anew.
+  const h = new TR.Game();
+  check(h.tipsSeen.includes("star"), "seen banners stay seen in the next game");
+  h.mode = "options";
+  h.action(5);
+  check(h.tips === false && new TR.Game().tips === false, "the TIPS option switches them off, and is saved");
+  h.newRun(false);
+  h.index = 1;
+  h.loadTrack();
+  h.mode = "play";
+  h.tipsSeen = [];
+  check(!h.checkTip() && h.mode === "play", "with banners off, nothing stops play");
+  h.mode = "options";
+  h.action(5);
+  check(h.tips === true && h.tipsSeen.length === 0, "switched on again, every banner shows anew");
+  delete stored["tr2-tips"];
+  delete stored["tr2-tips-seen"];
 }
 console.log(`${count} checks passed`);

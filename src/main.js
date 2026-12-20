@@ -48,6 +48,12 @@
       game.toggle("sound");
       return;
     }
+    // A first-time banner: fire, Enter, Space or Escape puts it away.
+    if (game.mode === "tip") {
+      if (["Enter", "Space", "KeyZ", "Escape", "KeyP"].includes(k))
+        game.closeTip();
+      return;
+    }
     if (k === "Escape" || k === "KeyP") {
       if (["play", "countdown", "paused"].includes(game.mode)) game.pause();
       else if (["garage", "options", "sounds", "map"].includes(game.mode)) game.back();
@@ -96,6 +102,10 @@
     audio.init();
     const [x, y] = coord(e);
     pointer = x;
+    if (game.mode === "tip") {
+      game.closeTip();
+      return;
+    }
     if (game.mode === "play") {
       if (e.button === 2) game.shock();
       else {
@@ -173,7 +183,9 @@
     };
     const hit = (k) => now[k] && !pad.was[k];
     if (Object.values(now).some(Boolean)) audio.init();
-    if (hit("pause")) pauseOrBack();
+    if (game.mode === "tip") {
+      if (hit("confirm") || hit("back") || hit("pause")) game.closeTip();
+    } else if (hit("pause")) pauseOrBack();
     else if (game.mode === "play") {
       pad.digital = down(14) || down(15);
       pad.steer = down(14) ? -1 : down(15) ? 1 : TR.deadzone(x, game.deadzone);
@@ -209,6 +221,8 @@
     else steer.drop("mouse");
     if (pad.connected) steer.report("pad", pad.steer);
     else steer.drop("pad");
+    // Something new ahead: a banner says what it is, and play waits.
+    game.checkTip();
     const control = steer.control,
       // The mouse and the stick steer by degrees; keys and the d-pad do not.
       analog =

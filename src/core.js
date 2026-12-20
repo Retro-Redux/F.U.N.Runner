@@ -404,6 +404,34 @@ const TR = (() => {
       stripe: 60, // u long each
       steel: "#8d99a3",
     },
+    // First-time banners: the first time each kind of thing comes within
+    // `lead` u ahead, play stops (the clock too) and a banner says what it
+    // is. It can be put away after `minShow` s. Each shows once, ever; the
+    // TIPS option turns them off, and turning it on again shows them anew.
+    // Only the browser's frame loop asks for them, so scripted runs never
+    // stop.
+    tips: {
+      lead: 900,
+      minShow: 0.6,
+      // [kind of thing, title, what to do]. A chaser counts once it is
+      // coming up from behind; signs stand for the stretch they warn of.
+      topics: [
+        ["star", "STARS", "FLY THROUGH THEM. MEET THE TARGET FOR A BONUS."],
+        ["boost", "BOOST PADS", "HYPERSPEED. TAKE THE NEXT ONE IN TIME TO CHAIN IT."],
+        ["block", "BARRIERS", "SHOOT THEM OR STEER AROUND THEM."],
+        ["drone", "DRONES", "THEY BLINK BEFORE CHANGING LANE. SHOOT THEM."],
+        ["armored", "ARMORED TRUCKS", "LASERS DO NOT HURT THEM. STEER AROUND."],
+        ["gate", "GATES", "ONLY THE OPENING IS SAFE."],
+        ["flyer", "FLYERS", "A PINK LINE MARKS WHERE EACH SHOT LANDS."],
+        ["mine", "MINES", "A TRUCK FLASHES ITS LIGHTS BEFORE IT DROPS ONE."],
+        ["chaser", "CHASERS", "THE ARROW SHOWS ONE BEHIND. IT CUTS IN AHEAD."],
+        ["crawler", "WALL CRAWLERS", "THEY SWEEP ACROSS THE TUNNEL WALL."],
+        ["shock", "SHOCKWAVE", "PICK IT UP. X OR SHIFT CLEARS THE WAY AHEAD."],
+        ["forksign", "FORK AHEAD", "KEEP LEFT OR RIGHT TO PICK A ROUTE."],
+        ["narrowsign", "NARROW TUNNEL", "LESS ROOM TO PASS. STAY ON YOUR LINE."],
+        ["worksign", "ROAD WORKS", "KEEP TO THE CLEAR LANE OR LOSE SPEED."],
+      ],
+    },
     // Tunnel mouths. Drawn only: nothing in a run reads them.
     mouth: {
       // An open roof of ribs over the road either side of each mouth.

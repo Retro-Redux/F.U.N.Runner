@@ -34,6 +34,10 @@
       this.mouse = TR.safeRead("tr2-mouse", false);
       // Reduced motion: no zoom changes, no shake, no speed lines.
       this.calm = TR.safeRead("tr2-calm", false);
+      // First-time banners, and the kinds already explained.
+      this.tips = TR.safeRead("tr2-tips", true);
+      this.tipsSeen = TR.safeRead("tr2-tips-seen", []);
+      this.tip = null;
       // The stick's deadzone, kept inside its allowed range.
       this.deadzone = TR.clamp(
         Number(TR.safeRead("tr2-deadzone", T.input.deadzone)) ||
@@ -308,7 +312,10 @@
         else if (i === 4) {
           this.mode = "sounds";
           this.selection = 0;
-        } else this.back();
+        } else if (i === 5) this.toggle("tips");
+        else this.back();
+      } else if (this.mode === "tip") {
+        this.closeTip();
       } else if (this.mode === "sounds") {
         // Play the sound by name; the last item goes back.
         if (i < TR.SOUNDS.length) this.emit(TR.SOUNDS[i][1]);
@@ -340,6 +347,45 @@
     toggle(k) {
       this[k] = !this[k];
       TR.safeWrite("tr2-" + k, this[k]);
+      // Turning the banners back on shows them all again.
+      if (k === "tips" && this.tips) {
+        this.tipsSeen = [];
+        TR.safeWrite("tr2-tips-seen", []);
+      }
+    }
+    // A first-time banner, if something not yet explained is coming: play
+    // stops until it is put away. Called by the browser's frame loop only.
+    checkTip() {
+      if (this.mode !== "play" || !this.tips) return false;
+      const p = this.p,
+        L = T.tips.lead;
+      for (const [kind, title, text] of T.tips.topics) {
+        if (this.tipsSeen.includes(kind)) continue;
+        const near = this.objects.some(
+          (o) =>
+            o.kind === kind &&
+            !o.dead &&
+            !o.used &&
+            (kind === "chaser"
+              ? o.state === "behind"
+              : o.z - p.z >= 0 && o.z - p.z <= L),
+        );
+        if (!near) continue;
+        this.tip = { kind, title, text };
+        this.tipT = 0;
+        this.mode = "tip";
+        this.tipsSeen = [...this.tipsSeen, kind];
+        TR.safeWrite("tr2-tips-seen", this.tipsSeen);
+        this.emit("select");
+        return true;
+      }
+      return false;
+    }
+    closeTip() {
+      if (this.mode !== "tip" || this.tipT < T.tips.minShow) return false;
+      this.mode = "play";
+      this.tip = null;
+      return true;
     }
     // Left and right on the options screen change the stick deadzone by one
     // step and stop at the ends; pressing the item steps up and wraps round.
@@ -384,7 +430,7 @@
     move(d) {
       const n = {
         menu: 4,
-        options: 6,
+        options: 7,
         sounds: TR.SOUNDS.length + 1,
         service: 6,
         paused: 3,
@@ -940,6 +986,11 @@
       this.stepDt = dt;
       control = clamp(+control || 0, -1, 1);
       this.clock += dt;
+      // A first-time banner: everything waits, the clock included.
+      if (this.mode === "tip") {
+        this.tipT += dt;
+        return;
+      }
       if (this.mode === "service") {
         this.serviceT += dt;
         const approach = TR.smooth(this.serviceT / 0.95);
