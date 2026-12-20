@@ -343,6 +343,7 @@
             A(500, 0, 8, 0.5),
             D(1100, -0.4, 2),
             B(1700, 0.5),
+            Q(5500, 0.3),
             G(2800, 0.5),
             A(3400, 0.5, 8, -0.6),
             D(6200, -0.3, 2),
@@ -511,7 +512,7 @@
         },
         {
           segs: [road(1500), ...corkscrew(9000, 360, 8), road(2000)],
-          events: [B(800, 0), A(2000, 0, 8, 0.6), D(5200, 0.5, 2), A(7600, 0, 8)],
+          events: [B(800, 0), Q(1250, 0.4), A(2000, 0, 8, 0.6), D(5200, 0.5, 2), A(7600, 0, 8)],
         },
         {
           // Set piece: a slalom of gates on alternate sides of the tunnel.
@@ -618,6 +619,7 @@
             B(13700, 0),
             A(16800, 0, 8, 0.4),
             B(20000, 0.3),
+            Q(20700, -0.3),
             // Set piece: the ridge run, between two lines of drones over the
             // highest crest, with a pad at the top to fly down the far side.
             C(21300, "RIDGE RUN"),
@@ -837,6 +839,8 @@
           A(z + 2800, lane, 8, -lane),
         );
         if (tube) events.push(O(z + l - 450, 0.7, "armored"));
+        // A shockwave pickup on the first road stretch.
+        if (i === 1) events.push(Q(z + 3900, 0));
         z += l;
       }
       segs.push(F(1900));

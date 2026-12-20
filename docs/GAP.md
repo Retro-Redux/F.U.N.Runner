@@ -22,14 +22,14 @@ Ordered with the biggest gameplay difference first. "Original" claims are source
 | 16 | Time-out offers a counted-down continue on the same level. Challenge levels end at zero as a normal finish. | Game-over menu with retry or quit; time-out always fails. | `src/game.js`, `src/render.js` | bdff82a (retry offer; no challenge levels yet) |
 | 17 | Start choice of level 1, 6 or 11 with a bonus for starting higher. | Campaign always starts at course 1. | `src/game.js`, `src/render.js` |  |
 | 18 | No start countdown; 0 to cruise in about 2 s. | 2.8 s countdown, then starts already moving. | `src/game.js` |  |
-| 19 | Shockwave markers appear on many levels; the wave is a stack of coloured rings. | Pickups on two courses only; the wave is a single thin ring. | `src/tracks.js`, `src/render.js` |  |
+| 19 | Shockwave markers appear on many levels; the wave is a stack of coloured rings. | Pickups on two courses only; the wave is a single thin ring. | `src/tracks.js`, `src/render.js` | this commit (pickups on every course and sector; a stack of four rings) |
 | 20 | Ramps give about 1.4 s of air and the camera climbs high above the road. | Similar airtime, much smaller camera lift. | `src/game.js`, `src/render.js` |  |
 | 21 | Cruise reads 672 MPH, boost 942. | Vector reads about 768 and 1267. | `src/core.js`, `src/render.js` |  |
 | 22 | HUD is one bottom strip with your and best boosts, kills and stars, and best time. | Top and bottom bars with hull, chain and progress; no bests per level. | `src/render.js` |  |
 | 23 | Station sequence drains remaining time into score on screen. | Time bonus is added at once into the service panel. | `src/game.js`, `src/render.js` | 2626636 (as credits; see note) |
 | 24 | Map screen advances by itself, with a five-colour key and a count of levels to the next challenge. | Launch button, two road colours. | `src/render.js` |  |
 | 25 | Craft flashes yellow when time is nearly out. | Only the clock turns red. | `src/render.js` | b68a310 |
-| 26 | Tunnel mouths have an open ribbed roof and an iris door; curved signs warn of bends and the station. | Blended mouth with a plain arch; no doors or signs. | `src/render.js` |  |
+| 26 | Tunnel mouths have an open ribbed roof and an iris door; curved signs warn of bends and the station. | Blended mouth with a plain arch; no doors or signs. | `src/render.js` | e242e29 |
 | 27 | The craft spans about 0.34 of the screen width and sits up to 0.18 of the width off centre at a road edge. | 0.32 wide, and only 0.10 off centre. | `src/core.js`, `src/render.js` | ac7396c |
 | 28 | Level 1 has star rows; later levels have 15–36 single stars about 1.7 s apart, with targets near 0.9 of an expert's haul. | About 200 stars a course, all in rows, with targets near 40% of the total. | `src/tracks.js` | 2c334f4; b8b952e (row stars 0.17 s apart) |
 | 29 | Engine pitch follows speed (about 92 Hz at cruise); boosts and the shockwave are bursts of noise; a quarter-second thump runs under the music; no voice was found on pickups. | Low filtered tone at about 125 Hz; swept tones for boosts and the shockwave; a spoken word on each boost and pickup. | `src/audio.js` | 82d4003 (merged in 4f2c453) |

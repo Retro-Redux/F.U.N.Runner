@@ -1234,14 +1234,19 @@
       }
       const wave = game.shockRing();
       if (wave) {
-        const pp = this.project(wave.z);
-        if (pp) {
-          g.strokeStyle = `rgba(234,248,213,${wave.fade})`;
-          g.lineWidth = Math.max(1, 5 * pp[2]);
+        // A stack of coloured rings, the front one at the wave's front.
+        const S = TR.TUNING.shock;
+        g.globalAlpha = wave.fade;
+        for (let i = S.rings.length - 1; i >= 0; i--) {
+          const pp = this.project(wave.z - i * S.ringGap);
+          if (!pp) continue;
+          g.strokeStyle = S.rings[i];
+          g.lineWidth = Math.max(1, 6 * pp[2]);
           g.beginPath();
           g.arc(pp[0], pp[1], R * pp[2], 0, TAU);
           g.stroke();
         }
+        g.globalAlpha = 1;
       }
       // Score numbers, at a readable size whatever their distance.
       for (const f of game.popups) {

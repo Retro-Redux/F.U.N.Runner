@@ -730,6 +730,10 @@ const TR = (() => {
       visual: 2.0,
       maxCharges: 5,
       perKills: 5, // every this many kills earns a shockwave charge
+      // The wave is drawn as a stack of rings, front first, each this far
+      // behind the one before, in these colours.
+      rings: ["#f4fbff", "#7ff6ff", "#a98bff", "#e07bff"],
+      ringGap: 70, // u
     },
     camera: {
       // The craft's size on screen comes from these alone; collision and

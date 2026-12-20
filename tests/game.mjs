@@ -3547,4 +3547,42 @@ for (let i = 0; i < TR.courses.length + 3; i++) {
   };
   check(run(true) === run(false), "doors, ribs and signs never touch a run");
 }
+// Shockwaves: a pickup on every course and endless sector, and the wave
+// drawn as a stack of coloured rings from its front back.
+{
+  for (const [i, endless] of [
+    [0, false], [1, false], [2, false], [3, false], [4, false], [5, false],
+    [0, true], [5, true], [11, true],
+  ])
+    check(
+      TR.makeTrack(i, endless).objects.some((o) => o.kind === "shock"),
+      `${endless ? "sector" : "course"} ${i + 1} has a shockwave pickup`,
+    );
+  const S = TR.TUNING.shock;
+  const any = new Proxy(function () {}, {
+    get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : any),
+    apply: () => any,
+    set: () => true,
+  });
+  const renderer = new TR.Renderer({ getContext: () => any });
+  const h = clearCourse(2);
+  Object.assign(h.p, { v: h.stat.speed });
+  h.time = 99;
+  h.charges = 1;
+  h.shock();
+  for (let i = 0; i < 60; i++) h.update(TR.STEP);
+  const seen = [];
+  const project = renderer.project;
+  renderer.project = function (z, ...rest) {
+    if (!rest.length) seen.push(z);
+    return project.call(this, z, ...rest);
+  };
+  renderer.render(h);
+  renderer.project = project;
+  const front = h.shockRing().z;
+  check(
+    S.rings.every((_, n) => seen.includes(front - n * S.ringGap)),
+    `the shockwave is drawn as ${S.rings.length} rings, ${S.ringGap} u apart, from its front back`,
+  );
+}
 console.log(`${count} checks passed`);
