@@ -478,6 +478,37 @@
       p.crash = recovery;
       p.crashAccel = ((1 - share) * cruise) / recovery;
     }
+    // A lane-changing drone, on the play clock from when it wakes: it holds
+    // its lane, signals the side it will move to (o.signal, and where it is
+    // going in o.toX / o.toA, for anyone watching), then slides across; the
+    // next change takes it back.
+    laneChange(o) {
+      const L = T.traffic.laneChange;
+      o.home ??= o.lane;
+      o.woke ??= this.playClock;
+      const since = this.playClock - o.woke,
+        n = Math.floor(since / L.every),
+        at = since - n * L.every,
+        lanes = [o.home, o.home - Math.sign(o.home || 1) * L.shift],
+        from = lanes[n % 2],
+        to = lanes[(n + 1) % 2],
+        slideFrom = L.every - L.slide,
+        tellFrom = slideFrom - L.tell;
+      if (at < tellFrom) {
+        o.lane = from;
+        o.signal = 0;
+        delete o.toX;
+        delete o.toA;
+        return;
+      }
+      o.signal = Math.sign(to - from);
+      const ghost = { ...o, lane: to };
+      this.track.place(ghost);
+      o.toX = ghost.x;
+      o.toA = ghost.a;
+      o.lane =
+        at < slideFrom ? from : lerp(from, to, TR.smooth((at - slideFrom) / L.slide));
+    }
     // A flying attacker: once the craft is near it runs ahead over the road,
     // swaying, and fires along the road at where the craft is. It leaves at
     // the end of its stretch of road. Returns true when it is gone.
@@ -1116,6 +1147,7 @@
           if (o.awake && o.z > p.z - 300 && o.z < o.until) {
             // It stops at the end of its stretch, never a step past it.
             o.z = Math.min(o.until, o.z + o.move * s.speed * dt);
+            if (o.changes) this.laneChange(o);
             t.place(o);
           }
         } else if (o.kind === "flyer") {

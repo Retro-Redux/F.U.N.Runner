@@ -399,6 +399,16 @@ const TR = (() => {
       // A vehicle near the end of its stretch starts later, so that it is
       // still caught there, but never later than this.
       minWake: 500,
+      // Lane-changing drones (not those on the natural line): each holds its
+      // lane, shows a blinking light on the side it will move to for `tell`
+      // s, then slides `shift` lane units across over `slide` s; then back.
+      laneChange: {
+        fromCourse: 2, // first campaign course with them (1-based)
+        every: 2.6, // s per lane change
+        tell: 0.8,
+        slide: 0.7,
+        shift: 0.6,
+      },
     },
     // Flying attackers: they hover over the road ahead, on flats only, and
     // fire slow shots along the road at where the craft was. A shot costs
@@ -847,7 +857,8 @@ const TR = (() => {
   const T = (l, b = 0, h = 0) => ({ type: "tube", l, b, h, w: 145 });
   const A = (z, lane = 0, n = 7, drift = 0) => ["stars", z, lane, n, drift];
   const B = (z, lane = 0) => ["boost", z, lane];
-  const D = (z, lane = 0, n = 1) => ["drone", z, lane, n];
+  // Drones; `hold` keeps them in their lane (a set piece's lines).
+  const D = (z, lane = 0, n = 1, hold = false) => ["drone", z, lane, n, hold];
   const O = (z, lane = 0, kind = "block") => [kind, z, lane];
   const G = (z, lane = 0) => ["gate", z, lane];
   const Q = (z, lane = 0) => ["shock", z, lane];
@@ -1372,8 +1383,8 @@ const TR = (() => {
             // Set piece: the ridge run, between two lines of drones over the
             // highest crest, with a pad at the top to fly down the far side.
             C(21300, "RIDGE RUN"),
-            D(22400, 0.65, 3),
-            D(22400, -0.65, 3),
+            D(22400, 0.65, 3, true),
+            D(22400, -0.65, 3, true),
             A(22500, 0, 8),
             B(23500, 0.35),
             A(26800, 0, 8),
@@ -1547,7 +1558,7 @@ const TR = (() => {
   const LIMITS = {
     campaign: [
       [59, 57, 60, 55, 58, 58],
-      [50, 49, 50, 46, 47, 46],
+      [50, 48, 50, 46, 47, 46],
       [70, 65, 70, 64, 69, 67],
     ],
     endless: [
@@ -2049,7 +2060,7 @@ const TR = (() => {
         .map((side) => natural + side * away)
         .find((centre) => gateWindow(z, centre) >= K.gateMinWindow);
     };
-    for (const [kind, z, lane, n = 1] of def.events) {
+    for (const [kind, z, lane, n = 1, hold = false] of def.events) {
       if (kind === "stars") continue;
       if (kind === "callout") {
         track.objects.push({ kind, z, text: lane, env: track.segAt(z).type });
@@ -2078,6 +2089,11 @@ const TR = (() => {
               rad: 15,
               onLine: line,
               move: TUNING.traffic.speedShare,
+              // Off the line, drones change lanes (from an early course on).
+              changes:
+                !line &&
+                !hold &&
+                (endless || index + 1 >= TUNING.traffic.laneChange.fromCourse),
             },
             line ? track.naturalAngle(at) : undefined,
           ),
@@ -2925,6 +2941,37 @@ const TR = (() => {
       p.crash = recovery;
       p.crashAccel = ((1 - share) * cruise) / recovery;
     }
+    // A lane-changing drone, on the play clock from when it wakes: it holds
+    // its lane, signals the side it will move to (o.signal, and where it is
+    // going in o.toX / o.toA, for anyone watching), then slides across; the
+    // next change takes it back.
+    laneChange(o) {
+      const L = T.traffic.laneChange;
+      o.home ??= o.lane;
+      o.woke ??= this.playClock;
+      const since = this.playClock - o.woke,
+        n = Math.floor(since / L.every),
+        at = since - n * L.every,
+        lanes = [o.home, o.home - Math.sign(o.home || 1) * L.shift],
+        from = lanes[n % 2],
+        to = lanes[(n + 1) % 2],
+        slideFrom = L.every - L.slide,
+        tellFrom = slideFrom - L.tell;
+      if (at < tellFrom) {
+        o.lane = from;
+        o.signal = 0;
+        delete o.toX;
+        delete o.toA;
+        return;
+      }
+      o.signal = Math.sign(to - from);
+      const ghost = { ...o, lane: to };
+      this.track.place(ghost);
+      o.toX = ghost.x;
+      o.toA = ghost.a;
+      o.lane =
+        at < slideFrom ? from : lerp(from, to, TR.smooth((at - slideFrom) / L.slide));
+    }
     // A flying attacker: once the craft is near it runs ahead over the road,
     // swaying, and fires along the road at where the craft is. It leaves at
     // the end of its stretch of road. Returns true when it is gone.
@@ -3563,6 +3610,7 @@ const TR = (() => {
           if (o.awake && o.z > p.z - 300 && o.z < o.until) {
             // It stops at the end of its stretch, never a step past it.
             o.z = Math.min(o.until, o.z + o.move * s.speed * dt);
+            if (o.changes) this.laneChange(o);
             t.place(o);
           }
         } else if (o.kind === "flyer") {

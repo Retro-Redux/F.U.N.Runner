@@ -55,8 +55,10 @@ const pilot = (game, see, gain = 1) => {
       ),
       nearest = (list) =>
         list.reduce((a, o) => (!a || o.z < a.z ? o : a), null),
-      hazard = nearest(inSight),
-      block = nearest(inSight.filter((o) => o.kind !== "gate")),
+      // A drone signalling a lane change is taken to be where it is going.
+      heading = (o) => o && (o.toA === undefined ? o : { ...o, a: o.toA }),
+      hazard = heading(nearest(inSight)),
+      block = heading(nearest(inSight.filter((o) => o.kind !== "gate"))),
       gate = hazard && hazard.kind === "gate" ? hazard : null;
     if (block) {
       const hazard = block;
@@ -135,7 +137,7 @@ const pilot = (game, see, gain = 1) => {
   let targetX = star && star.env === "flat" ? star.x : null;
   const half = game.track.roadProfile(p.z).w - 16;
   // The nearest thing in the way: traffic, a gate, or a flyer's shot.
-  const hazard = game.objects
+  let hazard = game.objects
     .filter(
       (o) =>
         (HAZARDS.includes(o.kind) || o.kind === "shot") &&
@@ -145,6 +147,8 @@ const pilot = (game, see, gain = 1) => {
         o.z < p.z + (o.kind === "gate" ? see.gate : see.hazard),
     )
     .reduce((a, o) => (!a || o.z < a.z ? o : a), null);
+  // A drone signalling a lane change is taken to be where it is going.
+  if (hazard && hazard.toX !== undefined) hazard = { ...hazard, x: hazard.toX };
   if (hazard) {
     const heading = targetX ?? p.sx;
     if (hazard.kind === "gate") {

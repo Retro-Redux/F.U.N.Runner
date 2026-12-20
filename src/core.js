@@ -398,6 +398,16 @@ const TR = (() => {
       // A vehicle near the end of its stretch starts later, so that it is
       // still caught there, but never later than this.
       minWake: 500,
+      // Lane-changing drones (not those on the natural line): each holds its
+      // lane, shows a blinking light on the side it will move to for `tell`
+      // s, then slides `shift` lane units across over `slide` s; then back.
+      laneChange: {
+        fromCourse: 2, // first campaign course with them (1-based)
+        every: 2.6, // s per lane change
+        tell: 0.8,
+        slide: 0.7,
+        shift: 0.6,
+      },
     },
     // Flying attackers: they hover over the road ahead, on flats only, and
     // fire slow shots along the road at where the craft was. A shot costs

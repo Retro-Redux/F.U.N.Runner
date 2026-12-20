@@ -96,7 +96,8 @@
   const T = (l, b = 0, h = 0) => ({ type: "tube", l, b, h, w: 145 });
   const A = (z, lane = 0, n = 7, drift = 0) => ["stars", z, lane, n, drift];
   const B = (z, lane = 0) => ["boost", z, lane];
-  const D = (z, lane = 0, n = 1) => ["drone", z, lane, n];
+  // Drones; `hold` keeps them in their lane (a set piece's lines).
+  const D = (z, lane = 0, n = 1, hold = false) => ["drone", z, lane, n, hold];
   const O = (z, lane = 0, kind = "block") => [kind, z, lane];
   const G = (z, lane = 0) => ["gate", z, lane];
   const Q = (z, lane = 0) => ["shock", z, lane];
@@ -621,8 +622,8 @@
             // Set piece: the ridge run, between two lines of drones over the
             // highest crest, with a pad at the top to fly down the far side.
             C(21300, "RIDGE RUN"),
-            D(22400, 0.65, 3),
-            D(22400, -0.65, 3),
+            D(22400, 0.65, 3, true),
+            D(22400, -0.65, 3, true),
             A(22500, 0, 8),
             B(23500, 0.35),
             A(26800, 0, 8),
@@ -796,7 +797,7 @@
   const LIMITS = {
     campaign: [
       [59, 57, 60, 55, 58, 58],
-      [50, 49, 50, 46, 47, 46],
+      [50, 48, 50, 46, 47, 46],
       [70, 65, 70, 64, 69, 67],
     ],
     endless: [
@@ -1298,7 +1299,7 @@
         .map((side) => natural + side * away)
         .find((centre) => gateWindow(z, centre) >= K.gateMinWindow);
     };
-    for (const [kind, z, lane, n = 1] of def.events) {
+    for (const [kind, z, lane, n = 1, hold = false] of def.events) {
       if (kind === "stars") continue;
       if (kind === "callout") {
         track.objects.push({ kind, z, text: lane, env: track.segAt(z).type });
@@ -1327,6 +1328,11 @@
               rad: 15,
               onLine: line,
               move: TUNING.traffic.speedShare,
+              // Off the line, drones change lanes (from an early course on).
+              changes:
+                !line &&
+                !hold &&
+                (endless || index + 1 >= TUNING.traffic.laneChange.fromCourse),
             },
             line ? track.naturalAngle(at) : undefined,
           ),

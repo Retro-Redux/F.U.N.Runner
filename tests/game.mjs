@@ -360,6 +360,46 @@ const straightTube = (ship = 0, up = {}) => {
     "the craft's fire and enemy fire have colours of their own",
   );
 }
+// ---- Enemy behaviours (playtest pass 2) ----
+// A lane-changing drone signals the side it will move to for the whole
+// warning time before it moves, then ends up in its other lane.
+{
+  const L = TR.TUNING.traffic.laneChange;
+  const g = clearCourse(1);
+  const road = g.track.segs.find((s) => s.type === "flat" && s.l > 2500);
+  const z = road.z0 + 200;
+  const o = {
+    kind: "drone",
+    z: z + 900,
+    lane: 0.5,
+    hp: 1,
+    move: 0.3,
+    wake: 2000,
+    until: road.z1,
+    changes: true,
+  };
+  g.track.place(o);
+  g.objects = [o];
+  Object.assign(g.p, { z, tube: false, x: -100 });
+  let signalled = null,
+    moved = null;
+  const start = o.x;
+  for (let i = 0; i < 120 * (L.every + 0.3) && o.z < road.z1 - 5; i++) {
+    g.time = 99;
+    g.update(TR.STEP);
+    g.p.x = -100;
+    g.p.z = z; // held back, so the drone stays ahead
+    if (o.signal && signalled === null) signalled = g.playClock;
+    if (Math.abs(o.x - start) > 1 && moved === null) moved = g.playClock;
+  }
+  check(
+    signalled !== null &&
+      moved !== null &&
+      moved - signalled >= L.tell - 0.02 &&
+      Math.abs(o.lane - (0.5 - L.shift)) < 1e-9,
+    `a drone signals ${L.tell} s before it changes lane, then changes it`,
+  );
+}
 // ---- Set pieces (playtest pass 2) ----
 // Every course has a set piece, called out once at the top of the screen a
 // little before it begins.
