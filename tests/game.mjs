@@ -296,19 +296,26 @@ for (let i = 0; i < TR.courses.length; i++) {
   check(roll < 0.05, `course ${i + 1}: level camera does not roll in the tube`);
   // Tunnel stars sit on the natural line (plus their authored lane on a rows
   // course) unless an obstacle or gate could be in the way there. A moving
-  // obstacle counts along the whole stretch where it may be overtaken.
+  // obstacle counts along the whole stretch where it may be overtaken. In an
+  // exit funnel they are kept just inside the guide walls.
   const stars = t.objects.filter((o) => o.kind === "star" && o.env === "tube");
   const q = TR.TUNING.tunnel;
   check(
     stars
       .filter((o) => t.threatsAt(o.z).length === 0)
-      .every(
-        (o) =>
+      .every((o) => {
+        const wall = t.funnelAt(o.z) - q.exitFunnel.margin;
+        return (
           Math.abs(
             TR.angle(o.a, Math.PI / 2) -
-              (t.naturalAngle(o.z) - (t.rows ? o.lane * q.laneOffset : 0)),
-          ) < 1e-9,
-      ),
+              TR.clamp(
+                t.naturalAngle(o.z) - (t.rows ? o.lane * q.laneOffset : 0),
+                -wall,
+                wall,
+              ),
+          ) < 1e-9
+        );
+      }),
     `course ${i + 1}: tunnel stars are on the natural line`,
   );
   // No star leads into an obstacle, and stars at a gate are in its opening.
@@ -429,24 +436,77 @@ for (const [ship, up, label] of [
   );
 }
 {
-  // Leaving a tube above horizontal drops the craft onto the road.
+  // Exit funnels: guide walls close in over the last stretch of a tunnel
+  // that opens onto a road and carry the craft down, so it rolls out onto
+  // the road's half-pipe instead of dropping from a wall.
+  const F = TR.TUNING.tunnel.exitFunnel;
+  TR.SHIPS.forEach((ship, index) => {
+    for (const control of [0, -1]) {
+      const g = clearCourse(0, index);
+      const t = g.track;
+      const tube = t.segs.find(
+        (s, i) => s.type === "tube" && t.segs[i + 1]?.type === "flat",
+      );
+      check(
+        t.funnelAt(tube.z1 - F.length - 1) === Math.PI &&
+          Math.abs(t.funnelAt(tube.z1 - 0.01) - F.endAngle) < 0.01,
+        "the funnel runs from the full tube down to endAngle at the mouth",
+      );
+      Object.assign(g.p, {
+        z: tube.z1 - F.length - 200,
+        tube: true,
+        a: Math.PI / 2 + 120 * DEG,
+        w: 0,
+        v: g.stat.speed,
+      });
+      let worst = 0;
+      while (g.p.tube) {
+        g.time = 99;
+        const at = g.p.z; // the walls hold the craft where the step began
+        g.update(TR.STEP, control);
+        if (g.p.tube)
+          worst = Math.max(worst, Math.abs(around(g)) - t.funnelAt(at));
+      }
+      check(
+        worst <= 1e-9,
+        `${ship.name}: held inside the guide walls${control ? " while steering into one" : ""}`,
+      );
+      check(
+        g.p.h < 3,
+        `${ship.name}: leaves the tube on the road, not in the air (${g.p.h.toFixed(1)} u up)`,
+      );
+    }
+  });
+  // Steering hard into a guide wall scrapes it once: sparks and a little
+  // speed lost, not a crash.
   const g = clearCourse(0);
-  const tube = g.track.segs.find((s) => s.type === "tube");
+  const t = g.track;
+  const tube = t.segs.find(
+    (s, i) => s.type === "tube" && t.segs[i + 1]?.type === "flat",
+  );
+  const z = tube.z1 - 200,
+    wall = t.funnelAt(z);
   Object.assign(g.p, {
-    z: tube.z1 - 40,
+    z,
     tube: true,
-    a: Math.PI / 2 + 120 * DEG,
-    w: 0,
+    a: Math.PI / 2 + wall - 0.002,
+    w: 1.2,
     v: g.stat.speed,
   });
-  while (g.p.tube) g.update(TR.STEP);
-  const drop = g.p.h;
-  check(drop > TR.RS, "craft leaves the tube in the air");
-  let steps = 0;
-  while (g.p.h > 0 && steps++ < 240) g.update(TR.STEP);
+  const v = g.p.v,
+    hull = g.p.armor,
+    fx = g.fx.length;
+  g.time = 99;
+  g.update(TR.STEP, -1);
   check(
-    g.p.h === 0 && steps > 20,
-    "and falls to the road instead of snapping to it",
+    g.p.v < v && g.p.v > 0.9 * v && g.p.armor === hull && g.fx.length > fx,
+    "hitting a guide wall scrapes it: sparks and a little speed, no damage",
+  );
+  const after = g.p.v;
+  for (let i = 0; i < 10; i++) g.update(TR.STEP, -1);
+  check(
+    g.p.v >= after - 1,
+    "sliding along a guide wall costs nothing more",
   );
 }
 {

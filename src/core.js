@@ -235,6 +235,27 @@ const TR = (() => {
       laneOffset: 0.9, // rad
       objectMaxAngle: 1.45, // rad from the floor; nothing to collect is placed higher
       gateGapAngle: 0.68, // rad; half-width of a tunnel gate opening
+      // Exit funnel: over the last `length` u of a tunnel that opens onto a
+      // road, guide walls close in from the ceiling and steer the craft down
+      // to `endAngle` from the floor by the mouth. The road just past a mouth
+      // is a half-pipe whose rails stop the widest craft about 20 degrees up,
+      // so the craft rolls out onto it instead of dropping off a wall.
+      exitFunnel: {
+        length: 1100, // u; about 0.9 s at cruise
+        endAngle: 0.35, // rad from the floor at the mouth (about 20 degrees)
+        wallHeight: 16, // u the guide walls stand in from the tube wall (drawn)
+        ledge: 0.35, // rad; width of the striped ledge along each wall's top (drawn)
+        // A craft that meets a guide wall turning outward faster than this
+        // scrapes it: sparks, a little shake and `hitSlow` of its speed kept.
+        hitSpin: 0.6, // rad/s
+        hitSlow: 0.96,
+        // Things to collect sit at least this far inside the walls.
+        margin: 0.12, // rad
+        // Where the walls are closer to the floor than this there is no room
+        // to pass anything: no obstacle is put there and traffic parks short
+        // of it. Gates are kept out of funnels altogether.
+        passAngle: 1.6, // rad
+      },
     },
     flat: {
       steerAccel: 1550, // u/s^2 at full steer on the road, times handling

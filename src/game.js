@@ -926,6 +926,31 @@
           p.w = clamp(p.w, -weight.climbSpin, weight.climbSpin);
         // No clamp: the angle wraps, so the craft can cross the ceiling.
         p.a = PI / 2 + angle(p.a + p.w * dt, PI / 2);
+        // Exit funnel: guide walls hold the craft within `wall` of the floor
+        // and, as they close in, carry it down. Meeting one while turning
+        // outward fast is a scrape.
+        const wall = t.funnelAt(p.z),
+          off = angle(p.a, PI / 2);
+        if (Math.abs(off) > wall) {
+          const side = Math.sign(off),
+            F = q.exitFunnel;
+          p.a = PI / 2 + side * wall;
+          if (p.w * side > 0) {
+            if (p.w * side > F.hitSpin && !p.funnelHit) {
+              p.v *= F.hitSlow;
+              this.shake = Math.max(this.shake, 2);
+              this.burst(
+                p.z,
+                RS * Math.cos(p.a) - side * 10,
+                RS * Math.sin(p.a),
+                "#ffd27a",
+                10,
+              );
+            }
+            p.w = 0;
+          }
+          p.funnelHit = true;
+        } else p.funnelHit = false;
         p.sx = RS * Math.cos(p.a);
         p.sy = RS * Math.sin(p.a);
       } else {

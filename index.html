@@ -236,6 +236,27 @@ const TR = (() => {
       laneOffset: 0.9, // rad
       objectMaxAngle: 1.45, // rad from the floor; nothing to collect is placed higher
       gateGapAngle: 0.68, // rad; half-width of a tunnel gate opening
+      // Exit funnel: over the last `length` u of a tunnel that opens onto a
+      // road, guide walls close in from the ceiling and steer the craft down
+      // to `endAngle` from the floor by the mouth. The road just past a mouth
+      // is a half-pipe whose rails stop the widest craft about 20 degrees up,
+      // so the craft rolls out onto it instead of dropping off a wall.
+      exitFunnel: {
+        length: 1100, // u; about 0.9 s at cruise
+        endAngle: 0.35, // rad from the floor at the mouth (about 20 degrees)
+        wallHeight: 16, // u the guide walls stand in from the tube wall (drawn)
+        ledge: 0.35, // rad; width of the striped ledge along each wall's top (drawn)
+        // A craft that meets a guide wall turning outward faster than this
+        // scrapes it: sparks, a little shake and `hitSlow` of its speed kept.
+        hitSpin: 0.6, // rad/s
+        hitSlow: 0.96,
+        // Things to collect sit at least this far inside the walls.
+        margin: 0.12, // rad
+        // Where the walls are closer to the floor than this there is no room
+        // to pass anything: no obstacle is put there and traffic parks short
+        // of it. Gates are kept out of funnels altogether.
+        passAngle: 1.6, // rad
+      },
     },
     flat: {
       steerAccel: 1550, // u/s^2 at full steer on the road, times handling
@@ -1243,6 +1264,26 @@ const TR = (() => {
     // Bend strength at z, -1..1. Positive is a right-hand bend.
     track.bendAt = (z) =>
       clamp(track.path(z).bend * TUNING.tunnel.bendScale, -1, 1);
+    // The exit funnel: the most a craft may be from the floor (rad) at z. PI
+    // (no limit) except over the last stretch of a tunnel that opens onto a
+    // road, where guide walls close in to endAngle at the mouth.
+    track.funnelAt = (z, s = track.segAt(z)) => {
+      const F = TUNING.tunnel.exitFunnel,
+        next = segs[segs.indexOf(s) + 1];
+      if (s.type !== "tube" || !next || next.type !== "flat") return PI;
+      const d = s.z1 - z;
+      if (d >= F.length) return PI;
+      return lerp(F.endAngle, PI, TR.smooth(Math.max(0, d) / F.length));
+    };
+    // Whether an obstacle of this kind may be put at z: gates need the whole
+    // tube, so none goes in a funnel; anything else only where the walls
+    // still leave room to pass it.
+    const roomFor = (kind, z) => {
+      const wall = track.funnelAt(z);
+      return kind === "gate"
+        ? wall === PI
+        : wall >= TUNING.tunnel.exitFunnel.passAngle;
+    };
     // The natural line: the angle from the floor (rad, positive up the left
     // wall) where a craft rides with no steering. Bends push it up the outside
     // wall. Zero outside tunnels. It is found by flying each tunnel hands-off
@@ -1268,6 +1309,11 @@ const TR = (() => {
           dt;
         if (spin * theta >= 0) spin = clamp(spin, -climb, climb);
         theta += spin * dt;
+        const wall = track.funnelAt(z, seg);
+        if (Math.abs(theta) > wall) {
+          if (spin * theta > 0) spin = 0;
+          theta = Math.sign(theta) * wall;
+        }
         line.push(theta);
       }
       naturalLines.set(seg, line);
@@ -1286,7 +1332,8 @@ const TR = (() => {
     // `theta` (rad from the floor) overrides the lane-based angle in a tunnel.
     const add = (kind, z, lane, props = {}, theta) => {
       if (z >= len - 100 || z < 0) return null;
-      const seg = track.segAt(z),
+      if (HAZARDS.includes(kind) && !roomFor(kind, z)) return null;
+      let seg = track.segAt(z),
         // Things to collect stay within reach, below objectMaxAngle. Obstacles
         // and gates may sit anywhere round the tube, ceiling side included.
         reach = ["star", "boost", "shock"].includes(kind)
@@ -1299,6 +1346,12 @@ const TR = (() => {
             -reach,
             reach,
           );
+      // Inside an exit funnel everything sits within the guide walls, with
+      // room to spare.
+      if (seg.type === "tube") {
+        const wall = track.funnelAt(z, seg) - TUNING.tunnel.exitFunnel.margin;
+        a = PI / 2 + clamp(a - PI / 2, -wall, wall);
+      }
       let x =
           seg.type === "tube"
             ? RS * Math.cos(a)
@@ -1373,6 +1426,15 @@ const TR = (() => {
     track.gateWindow = gateWindow;
     for (const [kind, z, lane, n = 1] of def.events) {
       if (kind === "stars") continue;
+      // None where an exit funnel leaves no room, and none counted toward
+      // the line.
+      if (
+        HAZARDS.includes(kind) &&
+        Array.from({ length: n }, (_, i) => z + i * K.droneSpacing).some(
+          (at) => !roomFor(kind, at),
+        )
+      )
+        continue;
       if (kind === "drone") {
         const zs = Array.from({ length: n }, (_, i) => z + i * K.droneSpacing);
         const line = zs.every(inTube) && wantsLine(z);
@@ -1486,7 +1548,11 @@ const TR = (() => {
     // stretch ends, and it parks if it gets to the end first.
     for (const o of track.objects) {
       if (!o.move) continue;
-      const end = track.segAt(o.z).z1 - 150;
+      // In a tunnel that opens onto a road, it parks before the exit funnel
+      // gets too narrow to pass it.
+      const seg = track.segAt(o.z);
+      let end = seg.z1 - 150;
+      while (end > o.z && !roomFor(o.kind, end)) end -= 10;
       o.until = Math.max(o.z, end);
       o.wake = clamp(
         ((end - o.z) * (1 - o.move)) / o.move,
@@ -1521,10 +1587,14 @@ const TR = (() => {
       const seg = track.segAt(o.z);
       o.env = seg.type;
       if (seg.type === "tube") {
+        const wall = track.funnelAt(o.z, seg) - Q.exitFunnel.margin;
         o.a =
           PI / 2 +
-          track.naturalAngle(o.z) -
-          (o.onLine ? 0 : o.lane * Q.laneOffset);
+          clamp(
+            track.naturalAngle(o.z) - (o.onLine ? 0 : o.lane * Q.laneOffset),
+            -wall,
+            wall,
+          );
         o.x = RS * Math.cos(o.a);
         o.y = RS * Math.sin(o.a);
       } else {
@@ -2654,6 +2724,31 @@ const TR = (() => {
           p.w = clamp(p.w, -weight.climbSpin, weight.climbSpin);
         // No clamp: the angle wraps, so the craft can cross the ceiling.
         p.a = PI / 2 + angle(p.a + p.w * dt, PI / 2);
+        // Exit funnel: guide walls hold the craft within `wall` of the floor
+        // and, as they close in, carry it down. Meeting one while turning
+        // outward fast is a scrape.
+        const wall = t.funnelAt(p.z),
+          off = angle(p.a, PI / 2);
+        if (Math.abs(off) > wall) {
+          const side = Math.sign(off),
+            F = q.exitFunnel;
+          p.a = PI / 2 + side * wall;
+          if (p.w * side > 0) {
+            if (p.w * side > F.hitSpin && !p.funnelHit) {
+              p.v *= F.hitSlow;
+              this.shake = Math.max(this.shake, 2);
+              this.burst(
+                p.z,
+                RS * Math.cos(p.a) - side * 10,
+                RS * Math.sin(p.a),
+                "#ffd27a",
+                10,
+              );
+            }
+            p.w = 0;
+          }
+          p.funnelHit = true;
+        } else p.funnelHit = false;
         p.sx = RS * Math.cos(p.a);
         p.sy = RS * Math.sin(p.a);
       } else {
@@ -4314,12 +4409,22 @@ const TR = (() => {
           band = Math.floor(a / 144) & 1,
           fi = clamp(((a - this.camZ) / 3400) * 0.72, 0, 0.72);
         if (seg.type === "tube") {
-          const n = 16;
+          const n = 16,
+            // Exit funnel: the guide walls' angle from the floor at each end
+            // of this slice; PI where there are none.
+            wallA = t.funnelAt(a, seg),
+            wallB = t.funnelAt(b, seg),
+            shut = wallA < PI - 0.05;
           for (let i = 0; i < n; i++) {
             const A = (i * TAU) / n,
               B = ((i + 1) * TAU) / n;
             let col = i >= 2 && i <= 5 ? th.road[band] : th.wall[band];
             if (i === 1 || i === 6) col = th.stripe;
+            // Tube wall beyond the guide walls is in shadow.
+            if (shut) {
+              const mid = Math.abs(TR.angle((A + B) / 2, PI / 2));
+              if (mid > wallA) col = this.mix(col, "#0d1422", 0.6);
+            }
             this.face(
               [
                 this.ring(a, R, A),
@@ -4360,6 +4465,38 @@ const TR = (() => {
             dash(PI / 2, 0.02, "#e8dfb2");
             dash(PI / 2 - FEEL.marks.wallDashAngle, 0.025, th.rim);
             dash(PI / 2 + FEEL.marks.wallDashAngle, 0.025, th.rim);
+          }
+          // The guide walls: striped fins standing in from the tube wall.
+          if (shut) {
+            const FN = TR.TUNING.tunnel.exitFunnel,
+              stripe = Math.floor(a / 96) & 1;
+            for (const d of [-1, 1]) {
+              const u = PI / 2 + d * wallA,
+                v = PI / 2 + d * wallB,
+                inner = R - FN.wallHeight,
+                // A ledge on top of the wall, facing the middle of the tube,
+                // so the wall reads from any angle.
+                U = u + d * FN.ledge,
+                V = v + d * FN.ledge;
+              this.face(
+                [
+                  this.ring(a, inner, u),
+                  this.ring(b, inner, v),
+                  this.ring(b, inner, V),
+                  this.ring(a, inner, U),
+                ],
+                this.mix(stripe ? "#f2c14e" : "#2a2a33", "#19233a", fi),
+              );
+              this.face(
+                [
+                  this.ring(a, R - 0.5, u),
+                  this.ring(b, R - 0.5, v),
+                  this.ring(b, inner, v),
+                  this.ring(a, inner, u),
+                ],
+                this.mix("#8a6a2a", "#19233a", fi),
+              );
+            }
           }
         } else {
           const A = cross(a, seg),

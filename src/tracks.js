@@ -544,6 +544,26 @@
     // Bend strength at z, -1..1. Positive is a right-hand bend.
     track.bendAt = (z) =>
       clamp(track.path(z).bend * TUNING.tunnel.bendScale, -1, 1);
+    // The exit funnel: the most a craft may be from the floor (rad) at z. PI
+    // (no limit) except over the last stretch of a tunnel that opens onto a
+    // road, where guide walls close in to endAngle at the mouth.
+    track.funnelAt = (z, s = track.segAt(z)) => {
+      const F = TUNING.tunnel.exitFunnel,
+        next = segs[segs.indexOf(s) + 1];
+      if (s.type !== "tube" || !next || next.type !== "flat") return PI;
+      const d = s.z1 - z;
+      if (d >= F.length) return PI;
+      return lerp(F.endAngle, PI, TR.smooth(Math.max(0, d) / F.length));
+    };
+    // Whether an obstacle of this kind may be put at z: gates need the whole
+    // tube, so none goes in a funnel; anything else only where the walls
+    // still leave room to pass it.
+    const roomFor = (kind, z) => {
+      const wall = track.funnelAt(z);
+      return kind === "gate"
+        ? wall === PI
+        : wall >= TUNING.tunnel.exitFunnel.passAngle;
+    };
     // The natural line: the angle from the floor (rad, positive up the left
     // wall) where a craft rides with no steering. Bends push it up the outside
     // wall. Zero outside tunnels. It is found by flying each tunnel hands-off
@@ -569,6 +589,11 @@
           dt;
         if (spin * theta >= 0) spin = clamp(spin, -climb, climb);
         theta += spin * dt;
+        const wall = track.funnelAt(z, seg);
+        if (Math.abs(theta) > wall) {
+          if (spin * theta > 0) spin = 0;
+          theta = Math.sign(theta) * wall;
+        }
         line.push(theta);
       }
       naturalLines.set(seg, line);
@@ -587,7 +612,8 @@
     // `theta` (rad from the floor) overrides the lane-based angle in a tunnel.
     const add = (kind, z, lane, props = {}, theta) => {
       if (z >= len - 100 || z < 0) return null;
-      const seg = track.segAt(z),
+      if (HAZARDS.includes(kind) && !roomFor(kind, z)) return null;
+      let seg = track.segAt(z),
         // Things to collect stay within reach, below objectMaxAngle. Obstacles
         // and gates may sit anywhere round the tube, ceiling side included.
         reach = ["star", "boost", "shock"].includes(kind)
@@ -600,6 +626,12 @@
             -reach,
             reach,
           );
+      // Inside an exit funnel everything sits within the guide walls, with
+      // room to spare.
+      if (seg.type === "tube") {
+        const wall = track.funnelAt(z, seg) - TUNING.tunnel.exitFunnel.margin;
+        a = PI / 2 + clamp(a - PI / 2, -wall, wall);
+      }
       let x =
           seg.type === "tube"
             ? RS * Math.cos(a)
@@ -674,6 +706,15 @@
     track.gateWindow = gateWindow;
     for (const [kind, z, lane, n = 1] of def.events) {
       if (kind === "stars") continue;
+      // None where an exit funnel leaves no room, and none counted toward
+      // the line.
+      if (
+        HAZARDS.includes(kind) &&
+        Array.from({ length: n }, (_, i) => z + i * K.droneSpacing).some(
+          (at) => !roomFor(kind, at),
+        )
+      )
+        continue;
       if (kind === "drone") {
         const zs = Array.from({ length: n }, (_, i) => z + i * K.droneSpacing);
         const line = zs.every(inTube) && wantsLine(z);
@@ -787,7 +828,11 @@
     // stretch ends, and it parks if it gets to the end first.
     for (const o of track.objects) {
       if (!o.move) continue;
-      const end = track.segAt(o.z).z1 - 150;
+      // In a tunnel that opens onto a road, it parks before the exit funnel
+      // gets too narrow to pass it.
+      const seg = track.segAt(o.z);
+      let end = seg.z1 - 150;
+      while (end > o.z && !roomFor(o.kind, end)) end -= 10;
       o.until = Math.max(o.z, end);
       o.wake = clamp(
         ((end - o.z) * (1 - o.move)) / o.move,
@@ -822,10 +867,14 @@
       const seg = track.segAt(o.z);
       o.env = seg.type;
       if (seg.type === "tube") {
+        const wall = track.funnelAt(o.z, seg) - Q.exitFunnel.margin;
         o.a =
           PI / 2 +
-          track.naturalAngle(o.z) -
-          (o.onLine ? 0 : o.lane * Q.laneOffset);
+          clamp(
+            track.naturalAngle(o.z) - (o.onLine ? 0 : o.lane * Q.laneOffset),
+            -wall,
+            wall,
+          );
         o.x = RS * Math.cos(o.a);
         o.y = RS * Math.sin(o.a);
       } else {

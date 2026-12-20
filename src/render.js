@@ -751,12 +751,22 @@
           band = Math.floor(a / 144) & 1,
           fi = clamp(((a - this.camZ) / 3400) * 0.72, 0, 0.72);
         if (seg.type === "tube") {
-          const n = 16;
+          const n = 16,
+            // Exit funnel: the guide walls' angle from the floor at each end
+            // of this slice; PI where there are none.
+            wallA = t.funnelAt(a, seg),
+            wallB = t.funnelAt(b, seg),
+            shut = wallA < PI - 0.05;
           for (let i = 0; i < n; i++) {
             const A = (i * TAU) / n,
               B = ((i + 1) * TAU) / n;
             let col = i >= 2 && i <= 5 ? th.road[band] : th.wall[band];
             if (i === 1 || i === 6) col = th.stripe;
+            // Tube wall beyond the guide walls is in shadow.
+            if (shut) {
+              const mid = Math.abs(TR.angle((A + B) / 2, PI / 2));
+              if (mid > wallA) col = this.mix(col, "#0d1422", 0.6);
+            }
             this.face(
               [
                 this.ring(a, R, A),
@@ -797,6 +807,38 @@
             dash(PI / 2, 0.02, "#e8dfb2");
             dash(PI / 2 - FEEL.marks.wallDashAngle, 0.025, th.rim);
             dash(PI / 2 + FEEL.marks.wallDashAngle, 0.025, th.rim);
+          }
+          // The guide walls: striped fins standing in from the tube wall.
+          if (shut) {
+            const FN = TR.TUNING.tunnel.exitFunnel,
+              stripe = Math.floor(a / 96) & 1;
+            for (const d of [-1, 1]) {
+              const u = PI / 2 + d * wallA,
+                v = PI / 2 + d * wallB,
+                inner = R - FN.wallHeight,
+                // A ledge on top of the wall, facing the middle of the tube,
+                // so the wall reads from any angle.
+                U = u + d * FN.ledge,
+                V = v + d * FN.ledge;
+              this.face(
+                [
+                  this.ring(a, inner, u),
+                  this.ring(b, inner, v),
+                  this.ring(b, inner, V),
+                  this.ring(a, inner, U),
+                ],
+                this.mix(stripe ? "#f2c14e" : "#2a2a33", "#19233a", fi),
+              );
+              this.face(
+                [
+                  this.ring(a, R - 0.5, u),
+                  this.ring(b, R - 0.5, v),
+                  this.ring(b, inner, v),
+                  this.ring(a, inner, u),
+                ],
+                this.mix("#8a6a2a", "#19233a", fi),
+              );
+            }
           }
         } else {
           const A = cross(a, seg),
