@@ -977,30 +977,11 @@
             this.damage({ kind: "wall" }, T.damage.wall, T.damage.wallSlow);
           p.vx *= T.flat.wallRebound;
         }
-        let ramp = this.objects.find(
-          (o) =>
-            o.kind === "ramp" &&
-            p.z >= o.z &&
-            p.z <= o.z + o.len &&
-            Math.abs(p.x - o.x) < o.width + T.ramp.catchMargin &&
-            p.h < o.height + T.ramp.catchHeight,
-        );
-        if (ramp) {
-          if (!ramp.used) {
-            ramp.used = true;
-            this.emit("jump");
-          }
-          p.h = ((p.z - ramp.z) / ramp.len) * ramp.height;
-          p.vh = clamp(
-            p.v * T.ramp.launchFactor + T.ramp.launchBase,
-            T.ramp.launchMin,
-            T.ramp.launchMax,
-          );
-        } else if (p.h > 0 || p.vh > 0) {
-          p.vh -= T.ramp.gravity * dt;
+        if (p.h > 0 || p.vh > 0) {
+          p.vh -= T.fall.gravity * dt;
           p.h += p.vh * dt;
           if (p.h <= 0) {
-            if (p.vh < T.ramp.hardLanding) this.emit("land");
+            if (p.vh < T.fall.hardLanding) this.emit("land");
             p.h = 0;
             p.vh = 0;
           }

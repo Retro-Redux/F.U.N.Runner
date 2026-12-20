@@ -47,6 +47,8 @@ Row 12 note: traffic speed is relative to the player's vehicle by design. Traffi
 
 Exit funnels (playtest pass 2, owner's design, not from the reference): over the last stretch of a tunnel that opens onto a road, striped guide walls close in and carry the craft down to the floor, so it rolls out onto the road instead of dropping off a wall. A gate with its barrier on the natural line stands before each funnel, so a craft that never steers is still caught at exits.
 
+Row 20 note: ramps are gone by the owner's choice (playtest pass 2): no ramps, jump stars or jump sound on any course or endless sector. A craft dropped from a tunnel wall still falls (`TUNING.fall`). Deliberate departure from the reference.
+
 Row 24 note: by the owner's choice (playtest pass 2) the map shows the road's layout only: one line, no section colours, markers or key. The level-count to the next challenge waits for challenge courses.
 
 Row 23 note: the service stop now shows a tally in which the clock drains while its credits count up. It pays credits; the finish score is still added at once.

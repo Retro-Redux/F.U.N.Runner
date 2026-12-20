@@ -341,13 +341,9 @@ const TR = (() => {
       drift: 200, // u/s a puff falls behind the craft
       color: "#dff3f0",
     },
-    ramp: {
-      catchMargin: 8, // u added to the ramp half-width when catching the craft
-      catchHeight: 5, // u above the ramp top that still counts as on it
-      launchFactor: 0.22, // launch speed = v * launchFactor + launchBase ...
-      launchBase: 150,
-      launchMin: 270, // ... clamped to launchMin..launchMax (u/s upward)
-      launchMax: 440,
+    // A craft above the road (dropped from a tunnel wall) falls back to it.
+    // There are no ramps: removed in playtest pass 2.
+    fall: {
       gravity: 580, // u/s^2
       hardLanding: -220, // vertical u/s below which the landing sound plays
     },
@@ -616,7 +612,6 @@ const TR = (() => {
       // many seconds apart at naturalSpeed: 204 u.
       rowStarSeconds: 0.17,
       droneSpacing: 210,
-      ramp: { len: 155, width: 38, height: 34 },
       boostPad: { len: 180, width: 35 },
       gateGap: 0.46, // half-width of a gate opening, in lane units
       block: { len: 75, width: 23 },

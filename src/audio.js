@@ -136,9 +136,6 @@
         case "go":
           this.tone(820, 820, 0.25);
           break;
-        case "jump":
-          this.tone(180, 580, 0.2, 0.12, "triangle");
-          break;
         case "land":
           this.tone(110, 50, 0.1, 0.1, "triangle");
           break;

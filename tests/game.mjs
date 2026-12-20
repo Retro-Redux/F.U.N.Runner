@@ -1718,7 +1718,7 @@ for (const [ship, up, label] of [
     "0.17 s at cruise is 204 u",
   );
   const ground = t.objects
-    .filter((o) => o.kind === "star" && !o.air)
+    .filter((o) => o.kind === "star")
     .map((o) => o.z);
   // Split into rows wherever the gap is longer than a row's own spacing.
   const rows = [];
@@ -1738,14 +1738,17 @@ for (const [ship, up, label] of [
     ),
     "within a row the stars are 0.17 s apart at cruise",
   );
-  const ramps = t.objects.filter((o) => o.kind === "ramp");
   check(
-    ramps.length > 0 &&
-      ground.every(
-        (z) => !ramps.some((r) => z > r.z - 50 && z < r.z + K.ramp.len),
-      ) &&
-      ground.every((z) => z < t.len - 200),
-    "no row runs onto a ramp or into the finish",
+    ground.every((z) => z < t.len - 200),
+    "no row runs into the finish",
+  );
+  // There are no ramps anywhere (removed in playtest pass 2).
+  check(
+    [
+      ...TR.courses.map((_, i) => TR.makeTrack(i)),
+      ...[0, 1, 2].map((i) => TR.makeTrack(i, true)),
+    ].every((tr) => !tr.objects.some((o) => o.kind === "ramp" || o.air)),
+    "no course or endless sector has a ramp or a jump star",
   );
   // Later courses keep their single stars.
   const later = TR.makeTrack(2)
@@ -1763,7 +1766,7 @@ for (const [ship, up, label] of [
   const t = TR.makeTrack(0);
   check(
     t.goldStars === Math.round(M.rowsGoldShare * t.starTotal) &&
-      t.goldStars === 162 &&
+      t.goldStars === 153 &&
       t.target === 61,
     `course 1: target ${t.target}, gold at ${t.goldStars} of ${t.starTotal} stars`,
   );

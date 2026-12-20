@@ -1080,23 +1080,6 @@
             }
           break;
         }
-        case "ramp":
-          for (let i = 0; i < 5; i++) {
-            const a = z + i * 31,
-              b = a + 31,
-              Y = R - (o.height * i) / 5,
-              YY = R - (o.height * (i + 1)) / 5;
-            this.face(
-              [
-                [a, o.x - o.width, Y],
-                [a, o.x + o.width, Y],
-                [b, o.x + o.width, YY],
-                [b, o.x - o.width, YY],
-              ],
-              i % 2 ? "#bb5c39" : "#edb34e",
-            );
-          }
-          break;
         case "block":
         case "armored": {
           const c = o.kind === "armored" ? "#aab5be" : "#d66c45";

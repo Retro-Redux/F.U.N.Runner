@@ -98,7 +98,6 @@
   const B = (z, lane = 0) => ["boost", z, lane];
   const D = (z, lane = 0, n = 1) => ["drone", z, lane, n];
   const O = (z, lane = 0, kind = "block") => [kind, z, lane];
-  const J = (z, lane = 0) => ["ramp", z, lane];
   const G = (z, lane = 0) => ["gate", z, lane];
   const Q = (z, lane = 0) => ["shock", z, lane];
   const courses = [
@@ -123,8 +122,7 @@
         B(4050, 0.55),
         A(4700, 0.55, 8, -0.55),
         O(5700, -0.85),
-        A(6780, 0, 6), // ends 100 u short of the ramp
-        J(7900, 0),
+        A(6780, 0, 6),
         D(8900, 0.7),
         A(9500, 0, 8, -0.5),
         B(10700, -0.5),
@@ -156,7 +154,6 @@
         A(5850, 0.55, 9, -0.55),
         D(7800, -0.45, 2),
         B(8800, 0.25),
-        J(9400, 0.25),
         A(10900, 0, 8, -0.55),
         B(12200, -0.55),
         G(13200, -0.55),
@@ -188,7 +185,6 @@
         B(6650, 0.55),
         O(8100, -0.6, "armored"),
         D(8600, 0.15, 3),
-        J(9550, 0.3),
         A(11000, 0, 8, 0.5),
         G(12200, 0.5),
         D(13200, 0.5, 2),
@@ -218,7 +214,6 @@
         O(6100, 0.75, "armored"),
         B(6800, -0.6),
         D(8400, 0.25, 2),
-        J(9300, 0.25),
         A(10800, 0, 9, -0.65),
         B(12150, -0.65),
         G(13200, -0.65),
@@ -230,7 +225,7 @@
     },
     {
       name: "CANYON FLIGHT",
-      hint: "USE RAMPS TO CLEAR THE ROAD. WATCH YOUR LANDING.",
+      hint: "WIDE ROADS, TIGHT TUNNELS. KEEP YOUR SPEED.",
       theme: 4,
       target: 26,
       segs: [
@@ -243,21 +238,17 @@
       events: [
         A(400, 0, 8, 0.4),
         B(1550, 0.4),
-        J(2350, 0.4),
         A(4100, 0, 8, -0.55),
         G(5300, -0.55),
         D(5800, -0.55, 2),
         B(6900, -0.55),
         A(8100, -0.35, 7, 0.7),
-        J(9250, 0.35),
         O(9800, -0.4, "armored"),
-        J(11300, -0.25),
         A(13200, 0, 9, 0.65),
         B(14400, 0.65),
         G(15300, 0.65),
         D(16000, 0.1, 3),
         A(17800, 0, 8),
-        J(19000, 0),
       ],
     },
     {
@@ -284,7 +275,6 @@
         A(5550, 0.7, 11, -1.35),
         O(7000, 0.7, "armored"),
         B(7550, -0.65),
-        J(9000, 0),
         D(10400, 0.6, 3),
         A(11900, 0, 9, -0.65),
         G(13100, -0.65),
@@ -293,7 +283,6 @@
         G(16300, 0.65),
         D(16900, 0.65, 2),
         A(18600, 0, 7, 0.4),
-        J(19700, 0.4),
         O(21300, -0.55, "armored"),
         Q(22000, 0),
         A(23000, 0, 9, -0.6),
@@ -368,9 +357,9 @@
   // BEGIN LIMITS (written by `node tools/limits.mjs --write`; do not edit by hand)
   const LIMITS = {
     campaign: [
-      [58, 65, 68, 67, 67, 65],
+      [58, 64, 68, 67, 67, 65],
       [49, 54, 56, 55, 55, 53],
-      [67, 75, 78, 77, 79, 78],
+      [67, 73, 78, 77, 79, 78],
     ],
     endless: [
       [57, 63, 52, 52, 57, 57, 58, 57, 57, 56, 53, 54],
@@ -408,8 +397,8 @@
           B(z + 1500, lane),
           difficulty > 1 ? G(z + 2350, lane) : D(z + 2350, lane, 2),
           A(z + 2800, lane, 8, -lane),
-          tube ? O(z + l - 450, 0.7, "armored") : J(z + l - 950, 0),
         );
+        if (tube) events.push(O(z + l - 450, 0.7, "armored"));
         z += l;
       }
       segs.push(F(1900));
@@ -659,27 +648,6 @@
       onLine++;
       return true;
     };
-    // The arc of a jump taken at cruise speed: height above the road dz units
-    // past the end of a ramp, and how far the craft flies before landing.
-    const JUMP = TUNING.ramp,
-      launch = clamp(
-        K.naturalSpeed * JUMP.launchFactor + JUMP.launchBase,
-        JUMP.launchMin,
-        JUMP.launchMax,
-      ),
-      jumpHeight = (dz) => {
-        const t = dz / K.naturalSpeed;
-        return Math.max(
-          0,
-          K.ramp.height + launch * t - (JUMP.gravity / 2) * t * t,
-        );
-      },
-      jumpLength =
-        ((launch +
-          Math.sqrt(launch * launch + 2 * JUMP.gravity * K.ramp.height)) /
-          JUMP.gravity) *
-        K.naturalSpeed;
-    const jumps = []; // [from, to] stretches of road a jumping craft flies over
     // Each vehicle's half-width and tunnel steering, for fitting gates.
     const craft = TR.SHIPS.map((s) => ({
       half: TR.halfWidthOf(s),
@@ -750,19 +718,6 @@
             line ? track.naturalAngle(at) : undefined,
           ),
         );
-      } else if (kind === "ramp") {
-        if (track.segAt(z).type === "flat") {
-          add(kind, z, lane, { ...K.ramp });
-          // Stars along the jump: three on a rows course, otherwise one.
-          for (const i of def.rows ? [0, 1, 2] : [1]) {
-            const dz = 240 + i * 160;
-            add("star", z + K.ramp.len + dz, lane, {
-              y: RS - jumpHeight(dz),
-              air: true,
-            });
-          }
-          jumps.push([z - 100, z + K.ramp.len + jumpLength]);
-        }
       } else if (kind === "boost") {
         add(
           kind,
@@ -1093,8 +1048,7 @@
             ? rowLane(row, clamp((z - row.z) / K.starSpacing, 0, row.n - 1))
             : 0.4 * Math.sin(z / 1300 + index * 1.7);
         }
-        // No ground stars under a jump: the ramp's own star rewards it.
-        if (!jumps.some(([from, to]) => z > from && z < to)) star(z, lane);
+        star(z, lane);
         z +=
           lerp(K.starGapMin, K.starGapMax, Math.pow(random(), 2)) *
           K.naturalSpeed;
